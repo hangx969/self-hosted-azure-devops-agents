@@ -2,9 +2,9 @@
 
 > [简体中文](README.md) | English
 
-[![License](https://img.shields.io/github/license/hangx969/self-hosted-azure-devops-agents)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/hangx969/self-hosted-azure-devops-agents)](https://github.com/hangx969/self-hosted-azure-devops-agents/commits/main)
-[![Stars](https://img.shields.io/github/stars/hangx969/self-hosted-azure-devops-agents)](https://github.com/hangx969/self-hosted-azure-devops-agents)
+[![Stars](https://img.shields.io/github/stars/hangx969/self-hosted-azure-devops-agents?cacheSeconds=300)](https://github.com/hangx969/self-hosted-azure-devops-agents)
 [![lint](https://github.com/hangx969/self-hosted-azure-devops-agents/actions/workflows/lint.yml/badge.svg)](https://github.com/hangx969/self-hosted-azure-devops-agents/actions/workflows/lint.yml)
 ![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.11-844FBA)
 ![Packer](https://img.shields.io/badge/packer-1.12-02A8EF)
