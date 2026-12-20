@@ -4,7 +4,7 @@
 
 [![License](https://img.shields.io/github/license/hangx969/self-hosted-azure-devops-agents)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/hangx969/self-hosted-azure-devops-agents)](https://github.com/hangx969/self-hosted-azure-devops-agents/commits/main)
-[![Stars](https://img.shields.io/github/stars/hangx969/self-hosted-azure-devops-agents)](https://github.com/hangx969/self-hosted-azure-devops-agents/stargazers)
+[![Stars](https://img.shields.io/github/stars/hangx969/self-hosted-azure-devops-agents)](https://github.com/hangx969/self-hosted-azure-devops-agents)
 [![lint](https://github.com/hangx969/self-hosted-azure-devops-agents/actions/workflows/lint.yml/badge.svg)](https://github.com/hangx969/self-hosted-azure-devops-agents/actions/workflows/lint.yml)
 ![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.11-844FBA)
 ![Packer](https://img.shields.io/badge/packer-1.12-02A8EF)
@@ -13,8 +13,6 @@
 ![Ubuntu](https://img.shields.io/badge/ubuntu-22.04-E95420)
 
 Azure China has no Microsoft-hosted agents, so pipelines have to run on agents you build yourself. This repository turns the whole chain into code with Terraform and Packer: build an agent image with the toolchain baked in, publish it to a Shared Image Gallery, roll out instances with a VMSS that registers itself into an Azure DevOps agent pool, and let a CronJob on AKS reclaim idle instances.
-
-The repository is the merge of `self-hosted-azure-devops-agent-images` (images) and `self-hosted-azure-devops-agents-vmss` (node pools), with the git history of both preserved.
 
 ## Architecture
 
@@ -72,8 +70,6 @@ flowchart LR
 | `modules/storage_account` | Reserved state storage | `sabackendcn3` | infra pipeline |
 | `autoscaler/` | Reclaims idle agents, restores capacity | CronJob + ConfigMap | autoscaler pipeline |
 
-Module directory names and module call names are unchanged, so no resource address in state moved. If the two old repositories left state behind, follow [docs/state-merge.md](docs/state-merge.md).
-
 ## Layout
 
 ```
@@ -93,7 +89,6 @@ self-hosted-azure-devops-agents/
 │   ├── pipelines/
 │   └── scripts/namespace-devops.yaml
 ├── terraform-docs/                  # config that generates the module READMEs
-├── docs/
 └── .github/workflows/lint.yml       # fmt / validate / tflint / shellcheck / helm lint
 ```
 

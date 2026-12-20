@@ -4,7 +4,7 @@
 
 [![License](https://img.shields.io/github/license/hangx969/self-hosted-azure-devops-agents)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/hangx969/self-hosted-azure-devops-agents)](https://github.com/hangx969/self-hosted-azure-devops-agents/commits/main)
-[![Stars](https://img.shields.io/github/stars/hangx969/self-hosted-azure-devops-agents)](https://github.com/hangx969/self-hosted-azure-devops-agents/stargazers)
+[![Stars](https://img.shields.io/github/stars/hangx969/self-hosted-azure-devops-agents)](https://github.com/hangx969/self-hosted-azure-devops-agents)
 [![lint](https://github.com/hangx969/self-hosted-azure-devops-agents/actions/workflows/lint.yml/badge.svg)](https://github.com/hangx969/self-hosted-azure-devops-agents/actions/workflows/lint.yml)
 ![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.11-844FBA)
 ![Packer](https://img.shields.io/badge/packer-1.12-02A8EF)
@@ -13,8 +13,6 @@
 ![Ubuntu](https://img.shields.io/badge/ubuntu-22.04-E95420)
 
 Azure 中国区没有 Microsoft-hosted agent，流水线只能跑在自建 agent 上。这个仓库用 Terraform + Packer 把整条链路做成代码：构建带工具链的 agent 镜像、发布到 Shared Image Gallery、用 VMSS 拉起实例并自动注册进 Azure DevOps agent pool，再由 AKS 上的 CronJob 回收空闲实例。
-
-本仓库由 `self-hosted-azure-devops-agent-images`（镜像）和 `self-hosted-azure-devops-agents-vmss`（节点池）合并而来，保留了双方的 git 历史。
 
 ## 架构
 
@@ -72,8 +70,6 @@ flowchart LR
 | `modules/storage_account` | 预留的 state 存储 | `sabackendcn3` | infra 流水线 |
 | `autoscaler/` | 回收空闲 agent、补齐容量 | CronJob + ConfigMap | autoscaler 流水线 |
 
-模块目录名和模块调用名与合并前一致，所以 state 里的资源地址没有变化；两个老仓库如果留有 state，按 [docs/state-merge.md](docs/state-merge.md) 合并。
-
 ## 目录结构
 
 ```
@@ -93,7 +89,6 @@ self-hosted-azure-devops-agents/
 │   ├── pipelines/
 │   └── scripts/namespace-devops.yaml
 ├── terraform-docs/                  # 模块 README 的生成配置
-├── docs/
 └── .github/workflows/lint.yml       # fmt / validate / tflint / shellcheck / helm lint
 ```
 
