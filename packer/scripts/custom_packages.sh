@@ -123,6 +123,7 @@ mkdir -p $KREW_ROOT
 echo "Installing SDKMAN..."
 export SDKMAN_DIR="/usr/local/sdkman"
 curl -sLS "https://get.sdkman.io?rcupdate=false" | bash
+# shellcheck disable=SC1091
 source "$SDKMAN_DIR/bin/sdkman-init.sh"
 sed -i 's/sdkman_auto_answer=false/sdkman_auto_answer=true/g' "$SDKMAN_DIR/etc/config"
 
