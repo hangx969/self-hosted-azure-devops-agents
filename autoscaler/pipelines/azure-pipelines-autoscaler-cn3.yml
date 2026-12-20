@@ -12,10 +12,6 @@ parameters:
     type: string
     default: 'LZ-cn-self-hosted-agents-dev'
 
-variables:
-  IsMain: ${{ eq(variables['Build.SourceBranch'], 'refs/heads/main') }}
-
-
 stages:
   - stage: ${{ parameters.pipelineName }}_Build
     pool: "${{ parameters.agentPool }}"
@@ -29,14 +25,17 @@ stages:
               scriptType: bash
               scriptLocation: inlineScript
               inlineScript: |
-                set -e
+                set -euo pipefail
                 export HELM_CHART_DIR=$(System.DefaultWorkingDirectory)/autoscaler/helm-chart
                 helm lint $HELM_CHART_DIR \
                   --values $HELM_CHART_DIR/values.yaml
+                helm template autoscaler $HELM_CHART_DIR \
+                  --values $HELM_CHART_DIR/values.yaml >/dev/null
 
   - stage: ${{ parameters.pipelineName }}_Deploy
     dependsOn: ${{ parameters.pipelineName }}_Build
-    condition: and(succeeded(), eq(variables.IsMain, 'false'))
+    # 只在 main 分支排队时部署
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - job: deploy
         displayName: "Deploy autoscaler Helm chart"
@@ -52,7 +51,7 @@ stages:
               scriptType: 'bash'
               scriptLocation: 'inlineScript'
               inlineScript: |
-                set -e
+                set -euo pipefail
                 export AKS_RG="rg-infra-dev-chinanorth3"
                 export AKS_NAME="aks-infra-dev-chinanorth3"
                 az aks get-credentials --resource-group "$AKS_RG" --name "$AKS_NAME" --overwrite-existing
@@ -68,7 +67,7 @@ stages:
               scriptLocation: inlineScript
               inlineScript: |
 
-                set -e
+                set -euo pipefail
                 export HELM_CHART_DIR=$(System.DefaultWorkingDirectory)/autoscaler/helm-chart
 
                 # Check if namespace exists before applying the YAML
@@ -78,4 +77,4 @@ stages:
                 helm upgrade -i autoscaler -n devops-agent-management \
                   $HELM_CHART_DIR \
                   --history-max 3 \
-                  --values $HELM_CHART_DIR/values.yaml \
+                  --values $HELM_CHART_DIR/values.yaml

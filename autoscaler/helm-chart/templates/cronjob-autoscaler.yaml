@@ -1,0 +1,65 @@
+{{- range $env, $cfg := .Values.environments }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cronjob-autoscaler-{{ $env }}
+  namespace: {{ $.Values.namespace }}
+spec:
+  schedule: "{{ $cfg.schedule }}"
+  # 一轮没跑完就不要起下一轮，两轮并发会互相删 agent、抢 VMSS 容量
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 10
+      template:
+        metadata:
+          labels:
+            azure.workload.identity/use: "true"
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: {{ $.Values.serviceAccountName }}
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: autoscaler
+              image: {{ $cfg.image }}
+              command: ["/bin/bash", "/scripts/autoscaler-job-based.sh"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - name: ORG_URL
+                  value: {{ $.Values.orgUrl | quote }}
+                - name: KV_NAME
+                  value: {{ $.Values.keyVault.name | quote }}
+                - name: SECRET_NAME
+                  value: {{ $.Values.keyVault.secretName | quote }}
+                - name: POOL_NAME
+                  value: {{ $cfg.poolName | quote }}
+                - name: EXPECTED_COUNT
+                  value: {{ $cfg.expectedAgentCount | quote }}
+                - name: VMSS_RG_NAME
+                  value: {{ $cfg.vmssRgName | quote }}
+                - name: VMSS_NAME
+                  value: {{ $cfg.vmssName | quote }}
+              resources:
+                requests:
+                  cpu: 200m
+                  memory: 500Mi
+                limits:
+                  cpu: 500m
+                  memory: 1Gi
+              volumeMounts:
+                - name: scripts-volume
+                  mountPath: /scripts
+          volumes:
+            - name: scripts-volume
+              configMap:
+                name: cm-autoscaler
+                defaultMode: 0755
+{{- end }}

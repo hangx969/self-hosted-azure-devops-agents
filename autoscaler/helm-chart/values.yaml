@@ -1,21 +1,36 @@
-# This is the namespace where the cronjob will be deployed
+# CronJob 部署的 namespace
 namespace: "devops-agent-management"
 
-# This is the name of the service account that will be bounded with workload identity
+# 绑定了 workload identity 的 service account
 serviceAccountName: "sa-devops-agent-management"
 
-dev:
-  schedule: "*/15 * * * *"
-  image: crself-hosted-agents.azurecr.cn/mcr.microsoft.com/azure-cli-gawk:2.71.0-cbl-mariner2.0
-  poolName: "LZ-cn-self-hosted-agents-dev"
-  expectedAgentCount: "4"
-  vmssRgName: "rg-devops-agents-self-hosted-agents-dev"
-  vmssName: "vmss-self-hosted-agents-agents-cn3-dev"
+# service account 绑定的 Entra ID 应用
+workloadIdentity:
+  tenantId: "00000000-0000-0000-0000-000000000000"
+  clientId: "00000000-0000-0000-0000-000000000000"
 
-prod:
-  schedule: "*/15 * * * *"
-  image: crself-hosted-agents.azurecr.cn/mcr.microsoft.com/azure-cli-gawk:2.71.0-cbl-mariner2.0
-  poolName: "LZ-cn-self-hosted-agents-prod"
-  expectedAgentCount: "4"
-  vmssRgName: "rg-devops-agents-self-hosted-agents-prod"
-  vmssName: "vmss-self-hosted-agents-agents-cn3-prod"
+# Azure DevOps 组织，末尾不带斜杠
+orgUrl: "https://dev.azure.com/myorg"
+
+# 存放 ADO PAT 的 Key Vault
+keyVault:
+  name: "kv-agents"
+  secretName: "agents-secret"
+
+# 每个环境一个 CronJob；VMSS、资源组与 agent pool 的名字和 Terraform 保持一致
+environments:
+  dev:
+    schedule: "*/15 * * * *"
+    # tag 可变，需要严格复现时换成 digest
+    image: crself-hosted-agents.azurecr.cn/mcr.microsoft.com/azure-cli-gawk:2.71.0-cbl-mariner2.0
+    poolName: "pool_agents-dev"
+    expectedAgentCount: 4
+    vmssRgName: "rg-agents-dev"
+    vmssName: "vmss-agents-dev"
+  prod:
+    schedule: "*/15 * * * *"
+    image: crself-hosted-agents.azurecr.cn/mcr.microsoft.com/azure-cli-gawk:2.71.0-cbl-mariner2.0
+    poolName: "pool_agents-prod"
+    expectedAgentCount: 4
+    vmssRgName: "rg-agents-prod"
+    vmssName: "vmss-agents-prod"
