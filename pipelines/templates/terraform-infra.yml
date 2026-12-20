@@ -1,0 +1,133 @@
+parameters:
+  pipelineName: 'STRING'
+  environment: 'STRING'
+  pool: 'STRING'
+  backendServiceArm: 'STRING'
+  backendAzureRmResourceGroupName: 'STRING'
+  backendAzureRmStorageAccountName: 'STRING'
+  backendAzureRmContainerName: 'STRING'
+  backendAzureRmKey: 'STRING'
+
+stages:
+  - stage: ${{ parameters.pipelineName }}_Plan
+    displayName: "${{ parameters.pipelineName }} Plan"
+    dependsOn: []
+    jobs:
+      - job: Plan
+        displayName: "PLAN"
+        pool: ${{ parameters.pool }}
+        workspace:
+          clean: all
+        variables:
+          ARM_ENVIRONMENT: china
+        steps:
+          - checkout: self
+
+          - template: generate-tfvars.yml
+
+          - task: TerraformInstaller@0
+            inputs:
+              terraformVersion: $(TF_VERSION)
+
+          - task: TerraformTaskV4@4
+            displayName: "Terraform Init"
+            inputs:
+              provider: "azurerm"
+              command: "init"
+              workingDirectory: "$(System.DefaultWorkingDirectory)"
+              backendServiceArm: ${{ parameters.backendServiceArm }}
+              backendAzureRmResourceGroupName: ${{ parameters.backendAzureRmResourceGroupName }}
+              backendAzureRmStorageAccountName: ${{ parameters.backendAzureRmStorageAccountName }}
+              backendAzureRmContainerName: ${{ parameters.backendAzureRmContainerName }}
+              backendAzureRmKey: ${{ parameters.backendAzureRmKey }}
+              commandOptions: '-input=false'
+            env:
+              ARM_STORAGE_USE_AZUREAD: true
+              ARM_USE_AZUREAD: true
+
+          - task: TerraformTaskV4@4
+            displayName: "Terraform Plan"
+            inputs:
+              provider: "azurerm"
+              command: "plan"
+              environmentServiceNameAzureRM: ${{ parameters.backendServiceArm }}
+              workingDirectory: "$(System.DefaultWorkingDirectory)"
+              commandOptions: '-no-color -input=false -out=tfplan'
+            env:
+              ARM_STORAGE_USE_AZUREAD: true
+              ARM_USE_AZUREAD: true
+
+          - task: PublishPipelineArtifact@1
+            displayName: "Publish plan"
+            inputs:
+              targetPath: $(System.DefaultWorkingDirectory)/tfplan
+              artifact: tfplan
+
+  - stage: ${{ parameters.pipelineName }}_Apply
+    displayName: "${{ parameters.pipelineName }} Apply"
+    dependsOn: ${{ parameters.pipelineName }}_Plan
+    # apply 只在 main 分支排队时执行，避免从功能分支直接改环境
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: Apply
+        displayName: "APPLY"
+        pool: ${{ parameters.pool }}
+        environment: ${{ parameters.environment }}
+        timeoutInMinutes: 120
+        variables:
+          ARM_ENVIRONMENT: china
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: generate-tfvars.yml
+
+                - task: TerraformInstaller@0
+                  inputs:
+                    terraformVersion: $(TF_VERSION)
+
+                - task: DownloadPipelineArtifact@1
+                  displayName: "Download plan"
+                  inputs:
+                    artifactName: tfplan
+                    targetPath: $(Pipeline.Workspace)
+
+                - task: TerraformTaskV4@4
+                  displayName: 'Terraform Init'
+                  inputs:
+                    provider: 'azurerm'
+                    command: 'init'
+                    workingDirectory: '$(System.DefaultWorkingDirectory)'
+                    backendServiceArm: ${{ parameters.backendServiceArm }}
+                    backendAzureRmResourceGroupName: ${{ parameters.backendAzureRmResourceGroupName }}
+                    backendAzureRmStorageAccountName: ${{ parameters.backendAzureRmStorageAccountName }}
+                    backendAzureRmContainerName: ${{ parameters.backendAzureRmContainerName }}
+                    backendAzureRmKey: ${{ parameters.backendAzureRmKey }}
+                    commandOptions: '-input=false -reconfigure'
+                  env:
+                    ARM_STORAGE_USE_AZUREAD: true
+                    ARM_USE_AZUREAD: true
+
+                - task: TerraformTaskV4@4
+                  displayName: 'Terraform Show'
+                  inputs:
+                    provider: 'azurerm'
+                    command: 'show'
+                    workingDirectory: '$(System.DefaultWorkingDirectory)'
+                    commandOptions: '$(Pipeline.Workspace)/tfplan'
+                    environmentServiceNameAzureRM: ${{ parameters.backendServiceArm }}
+                  env:
+                    ARM_STORAGE_USE_AZUREAD: true
+                    ARM_USE_AZUREAD: true
+
+                - task: TerraformTaskV4@4
+                  displayName: 'Terraform Apply'
+                  inputs:
+                    provider: 'azurerm'
+                    command: 'apply'
+                    workingDirectory: '$(System.DefaultWorkingDirectory)'
+                    environmentServiceNameAzureRM: ${{ parameters.backendServiceArm }}
+                    commandOptions: '-no-color -input=false $(Pipeline.Workspace)/tfplan'
+                  env:
+                    ARM_STORAGE_USE_AZUREAD: true
+                    ARM_USE_AZUREAD: true

@@ -1,143 +1,143 @@
 parameters:
   serviceConnection: 'STRING'
-  tenantID: 'STRING'
-  subscriptionID: 'STRING'
   imageGalleryRG: 'STRING'
   imageGalleryName: 'STRING'
   imageGalleryDifName: 'STRING'
 
 stages:
-    - stage: Build_Image_Ubuntu
-      displayName: "Build ADO Image Based on Ubuntu"
-      dependsOn: []
-      jobs:
-        - job: "Build_Ubuntu"
-          displayName: "Build ADO image based on Ubuntu"
-          pool: $(AGENT_POOL)
-          steps:
+  - stage: Build_Image_Ubuntu
+    displayName: "Build ADO Image Based on Ubuntu"
+    dependsOn: []
+    jobs:
+      - job: "Build_Ubuntu"
+        displayName: "Build ADO image based on Ubuntu"
+        pool: $(AGENT_POOL)
+        workspace:
+          clean: all
+        steps:
 
-            - script: |
+          - script: |
 
-                openssl genpkey -algorithm RSA -out $(Pipeline.Workspace)/private_key.pem
-                openssl rsa -pubout -in $(Pipeline.Workspace)/private_key.pem -out $(Pipeline.Workspace)/public_key.pem
-                echo "##vso[task.setvariable variable=SSH_PRIVATE_KEY_PATH]$(Pipeline.Workspace)/private_key.pem"
+              set -euo pipefail
 
-              displayName: 'Generate SSH Key Pair'
-              env:
-                OPENSSL_CONF: /usr/lib/ssl/openssl.cnf
+              openssl genpkey -algorithm RSA -out $(Pipeline.Workspace)/private_key.pem
+              openssl rsa -pubout -in $(Pipeline.Workspace)/private_key.pem -out $(Pipeline.Workspace)/public_key.pem
+              chmod 600 $(Pipeline.Workspace)/private_key.pem
+              echo "##vso[task.setvariable variable=SSH_PRIVATE_KEY_PATH]$(Pipeline.Workspace)/private_key.pem"
 
-            - task: PackerTool@0
-              displayName: "Install Packer"
-              inputs:
-                version: $(PACKER_VERSION)
+            displayName: 'Generate SSH Key Pair'
 
-            - script: |
+          - task: PackerTool@0
+            displayName: "Install Packer"
+            inputs:
+              version: $(PACKER_VERSION)
 
-                set -e
+          - script: |
 
-                # Append custom packages to main script
-                echo "Merge custom packages to the main script"
-                cat packer/scripts/custom_packages.sh >> packer/scripts/default-packages.sh
-                echo "custom packages scripts Merged"
+              set -euo pipefail
 
-                # Append ADO agent packages to main script
-                echo "Merge ADO agent packages to the main script"
-                cat packer/scripts/ado_agent_packages.sh >> packer/scripts/default-packages.sh
-                echo "ADO agent packages scripts Merged"
+              # Packer 只执行 default-packages.sh，其余脚本和 deprovision 命令追加到它末尾
+              cat packer/scripts/custom_packages.sh >> packer/scripts/default-packages.sh
+              cat packer/scripts/ado_agent_packages.sh >> packer/scripts/default-packages.sh
+              echo '/usr/sbin/waagent -force -deprovision+user && export HISTSIZE=0 && sync' >> packer/scripts/default-packages.sh
 
-                # Append deprovisioning VM command to main script to make it generic
-                echo '/usr/sbin/waagent -force -deprovision+user && export HISTSIZE=0 && sync' >> packer/scripts/default-packages.sh
-              displayName: 'Merge custom scripts'
+            displayName: 'Merge custom scripts'
 
-            - task: AzureCLI@2
-              displayName: 'Fetch Latest agent version and assign image version'
-              env:
-                RG: ${{ parameters.imageGalleryRG }}
-                IG_NAME: ${{ parameters.imageGalleryName }}
-                IDIF_NAME: ${{ parameters.imageGalleryDifName }}
-                OS_NAME_FORMATTED: $(OS_NAME_FORMATTED)
-              inputs:
-                azureSubscription: ${{ parameters.serviceConnection }}
-                scriptType: 'bash'
-                scriptLocation: 'inlineScript'
-                inlineScript: |
+          - task: AzureCLI@2
+            displayName: 'Resolve agent version and image version'
+            env:
+              RG: ${{ parameters.imageGalleryRG }}
+              IG_NAME: ${{ parameters.imageGalleryName }}
+              IDIF_NAME: ${{ parameters.imageGalleryDifName }}
+              PINNED_AGENT_VERSION: $(AGENT_VERSION)
+            inputs:
+              azureSubscription: ${{ parameters.serviceConnection }}
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
 
-                  set -e
+                set -euo pipefail
 
-                  latest_image_version=$(az sig image-version list --resource-group $RG --gallery-name $IG_NAME --gallery-image-definition $IDIF_NAME  --query "[].{name:name}" -o tsv | sort -V | tail -n 1)
+                agent_version="$PINNED_AGENT_VERSION"
+                if [ -z "$agent_version" ]; then
+                  agent_version=$(curl -fsSL --retry 5 --retry-delay 5 \
+                    "https://api.github.com/repos/microsoft/azure-pipelines-agent/releases/latest" \
+                    | python3 -c "import sys, json; print(json.load(sys.stdin)['tag_name'].lstrip('v'))")
+                fi
 
-                  latest_ado_package_version="$(curl --silent "https://api.github.com/repos/microsoft/azure-pipelines-agent/releases/latest" | python3 -c "import sys, json; print(json.load(sys.stdin)['tag_name'].lstrip('v'))")00"
+                # 镜像版本沿用 agent 版本，patch 段乘 100 给同一个 agent 版本的重 build 留余量
+                IFS=. read -r major minor patch <<<"$agent_version"
+                patch="${patch:-0}"
+                image_version="$major.$minor.$((patch * 100))"
 
-                  if [[ "$latest_image_version" == "$latest_ado_package_version" ]]; then
-                    IMAGE_VERSION=$(echo $latest_ado_package_version | awk -F. -v OFS=. '{$3=$3+1; print}')
-                  else
-                    IMAGE_VERSION="$latest_ado_package_version"
-                  fi
+                rebuild=0
+                while az sig image-version show \
+                  --resource-group "$RG" \
+                  --gallery-name "$IG_NAME" \
+                  --gallery-image-definition "$IDIF_NAME" \
+                  --gallery-image-version "$image_version" >/dev/null 2>&1; do
+                  rebuild=$((rebuild + 1))
+                  image_version="$major.$minor.$((patch * 100 + rebuild))"
+                done
 
-                  echo "VM image version for the Azure Shared Image Gallery: $IMAGE_VERSION"
-                  echo "##vso[task.setvariable variable=IMAGE_VERSION]$IMAGE_VERSION"
+                echo "Azure DevOps agent version: $agent_version"
+                echo "Shared Image Gallery image version: $image_version"
+                echo "##vso[task.setvariable variable=AGENT_VERSION_RESOLVED]$agent_version"
+                echo "##vso[task.setvariable variable=IMAGE_VERSION]$image_version"
 
-                  chmod 600 $(SSH_PRIVATE_KEY_PATH)
+          - task: PackerBuild@1
+            displayName: "Packer Build $(MANAGED_IMAGE_NAME)"
+            inputs:
+              templateType: 'custom'
+              customTemplateLocation: 'packer/ado-image-ubuntu.json'
+              customTemplateParameters: |
+                {
+                  "tenant_id": "$(TENANT_ID)",
+                  "subscription_id": "$(SUBSCRIPTION_ID)",
+                  "client_id": "$(PACKER_CLIENT_ID)",
+                  "client_secret": "$(PACKER_CLIENT_SECRET)",
+                  "managed_image_name": "$(MANAGED_IMAGE_NAME)",
+                  "gallery_name": "$(SIG_NAME)",
+                  "gallery_resource_group_name": "$(SIG_RG)",
+                  "image_definition_name": "$(IMAGE_DEFINITION)",
+                  "image_version": "$(IMAGE_VERSION)",
+                  "build_resource_group_name": "$(BUILD_RG)",
+                  "vnet_resource_group_name": "$(VNET_RG)",
+                  "vnet_name": "$(VNET_NAME)",
+                  "subnet_name": "$(BUILD_SUBNET)",
+                  "location": "$(LOCATION)",
+                  "vm_size": "$(VM_SIZE)",
+                  "ssh_private_key_file": "$(SSH_PRIVATE_KEY_PATH)",
+                  "agent_version": "$(AGENT_VERSION_RESOLVED)"
+                }
+              packerVersion: '$(PACKER_VERSION)'
 
-            - task: AzureCLI@2
-              displayName: 'Fetch spn client id and secret'
-              inputs:
-                azureSubscription: ${{ parameters.serviceConnection }}
-                scriptType: 'bash'
-                scriptLocation: 'inlineScript'
-                inlineScript: |
+          - script: rm -f $(Pipeline.Workspace)/private_key.pem
+            displayName: 'Remove SSH private key'
+            condition: always()
 
-                  set -e
-                  echo "Fetching spn client id and secret"
-                  spn_client_id=$(az ad sp list --display-name "spn-agent" --query "[].appId" -o tsv)
-                  spn_client_secret=$(az ad sp credential reset --id $spn_client_id --query "password" -o tsv)
+      - job: Cleanup_Builded_Image
+        displayName: "Cleanup Builded Image"
+        dependsOn: Build_Ubuntu
+        condition: always()
+        pool: $(AGENT_POOL)
+        steps:
+          - task: AzureCLI@2
+            displayName: "Cleanup created image - ${{ parameters.imageGalleryRG }}/$(MANAGED_IMAGE_NAME)"
+            inputs:
+              azureSubscription: ${{ parameters.serviceConnection }}
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
 
-                  echo "##vso[task.setvariable variable=CLIENT_ID]$spn_client_id"
-                  echo "##vso[task.setvariable variable=CLIENT_SECRET]$spn_client_secret"
+                set -euo pipefail
 
-            - task: Bash@3
-              displayName: 'Wait for 1 minute for spn client_secret to become valid'
-              inputs:
-                targetType: 'inline'
-                script: 'sleep 60'
-
-            - task: PackerBuild@1
-              displayName: "Packer Build $(MANAGED_IMAGE_NAME)"
-              inputs:
-                templateType: 'custom'
-                customTemplateLocation: 'packer/ado-image-ubuntu.json'
-                customTemplateParameters: |
-                  {
-                    "ssh_private_key_file": "$(SSH_PRIVATE_KEY_PATH)",
-                    "image_version": "$(IMAGE_VERSION)",
-                    "client_id": "$(CLIENT_ID)",
-                    "client_secret": "$(CLIENT_SECRET)"
-                  }
-                packerVersion: '$(PACKER_VERSION)'
-
-        - job: Cleanup_Builded_Image
-          displayName: "Cleanup Builded Image"
-          dependsOn: Build_Ubuntu
-          condition: or(succeeded(), failed())
-          pool: $(AGENT_POOL)
-          steps:
-            - task: AzureCLI@2
-              displayName: "Cleanup created image - ${{ parameters.imageGalleryRG }}/$(MANAGED_IMAGE_NAME)"
-              inputs:
-                azureSubscription: ${{ parameters.serviceConnection }}
-                scriptType: 'bash'
-                scriptLocation: 'inlineScript'
-                inlineScript: |
-
-                  set -e
-                  rm -f $SSH_PRIVATE_KEY_PATH
-                  az image delete --name $MIN --resource-group $RG
-                  if [ $? -eq 0 ]; then
-                    echo -e "Successfully deleted \n\t Image: $MIN in resource group: $RG."
-                  else
-                    echo -e "Failed to delete\n\tImage: $MIN in resource group: $RG."
-                  fi
-              env:
-                RG: ${{ parameters.imageGalleryRG }}
-                MIN: $(MANAGED_IMAGE_NAME)
-
+                if az image delete --name "$MIN" --resource-group "$RG"; then
+                  echo -e "Successfully deleted \n\t Image: $MIN in resource group: $RG."
+                else
+                  echo -e "Failed to delete\n\tImage: $MIN in resource group: $RG."
+                  exit 1
+                fi
+            env:
+              RG: ${{ parameters.imageGalleryRG }}
+              MIN: $(MANAGED_IMAGE_NAME)

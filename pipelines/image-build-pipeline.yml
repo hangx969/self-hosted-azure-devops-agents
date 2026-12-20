@@ -13,24 +13,30 @@ variables:
   LOCATION: "chinanorth3"
 
 # Os variables:
-  OS_NAME_FORMATTED: "Ubuntu_2204_ADOagent_gen1"
   MANAGED_IMAGE_NAME: "ubuntu2204"
-  IMAGE_SKU: "22_04-lts"
-  IMAGE_OFFER: "0001-com-ubuntu-server-jammy"
-  IMAGE_PUBLISHER: "Canonical"
-  OS_TYPE: "Linux"
-  VM_SIZE: "Standard_DS2_v2"
+  VM_SIZE: "Standard_D2ds_v5"
 
 # image Gallery variables:
   SIG_RG: "rg-shared-image-gallery-chinanorth3"
   SIG_NAME: "shared_image_gallery_cn3"
+  IMAGE_DEFINITION: "Ubuntu_2204_ADOagent_gen2"
+
+# 镜像构建用的临时资源组与子网，由 Terraform 创建（见 variables.tf）
+  BUILD_RG: "rg-image-build-chinanorth3"
+  VNET_RG: "rg-agents"
+  VNET_NAME: "vnet-agents"
+  BUILD_SUBNET: "snet-image-build"
+
+# 留空则解析 GitHub 上最新的 agent 版本；填版本号可以复现同一份镜像
+  AGENT_VERSION: ""
+
+# Packer 用独立 SPN 认证。PACKER_CLIENT_ID / PACKER_CLIENT_SECRET 需要在 ADO 里
+# 建成 secret 变量，流水线不再每次 reset SPN 密码。
 
 stages:
   - template: "./templates/packer-build-ado-image.yml"
     parameters:
-      tenantID: "$(AZURE_TENANT_ID)"
-      subscriptionID: "$(SUBSCRIPTION_ID)"
       serviceConnection: "$(SERVICE_CONNECTION)"
       imageGalleryRG: "$(SIG_RG)"
       imageGalleryName: "$(SIG_NAME)"
-      imageGalleryDifName: "$(OS_NAME_FORMATTED)"
+      imageGalleryDifName: "$(IMAGE_DEFINITION)"

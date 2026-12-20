@@ -1,0 +1,34 @@
+trigger: none
+pr: none
+
+variables:
+  TF_VERSION: '1.11.3'
+
+  SERVICE_CONNECTION: "lz-cn-spn-agents"
+  # 首次 apply 时 VMSS agent 还不存在，排队时把 AGENT_POOL 换成一个已存在的池
+  AGENT_POOL: "pool-agents"
+  ENVIRONMENT: "lz-cn-agents"
+
+  BACKEND_RG: "rg-agents-backend"
+  BACKEND_SA: "satfstateagents"
+  BACKEND_CONTAINER: "tfstate"
+  BACKEND_KEY: "agents.tfstate"
+
+# 必填变量，排队时可以覆盖；admin_principal_ids 是 HCL 列表字面量
+  TENANT_ID: "00000000-0000-0000-0000-000000000000"
+  SUBSCRIPTION_ID: "00000000-0000-0000-0000-000000000000"
+  ADO_ORG_URL: "https://dev.azure.com/myorg"
+  ADMIN_PRINCIPAL_IDS: '["00000000-0000-0000-0000-000000000000"]'
+  LOCATION: "chinanorth3"
+
+stages:
+  - template: "templates/terraform-infra.yml"
+    parameters:
+      pipelineName: "DevopsAgents"
+      environment: $(ENVIRONMENT)
+      pool: $(AGENT_POOL)
+      backendServiceArm: $(SERVICE_CONNECTION)
+      backendAzureRmResourceGroupName: $(BACKEND_RG)
+      backendAzureRmStorageAccountName: $(BACKEND_SA)
+      backendAzureRmContainerName: $(BACKEND_CONTAINER)
+      backendAzureRmKey: $(BACKEND_KEY)
