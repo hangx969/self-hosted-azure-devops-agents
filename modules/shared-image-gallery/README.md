@@ -1,6 +1,6 @@
-# shared_image_gallery
+# shared-image-gallery
 
-镜像库本体：资源组加一个 Shared Image Gallery。镜像定义由 `shared_images` 模块创建，
+镜像库本体：资源组加一个 Shared Image Gallery。镜像定义由 `shared-images` 模块创建，
 镜像版本由 image-build 流水线用 Packer 发布。
 
 <!-- BEGIN_AUTOMATED_TF_DOCS_BLOCK -->

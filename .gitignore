@@ -14,10 +14,9 @@ tfplan
 tfplan.*
 *.pkrvars.hcl
 
-# Variable files may contain tenant ids, principal ids and other environment
-# specific values; only the *.example templates are committed.
+# 只提交 terraform.auto.tfvars；其他本地覆盖文件忽略
 *.tfvars
-!*.tfvars.example
+!terraform.auto.tfvars
 
 # Visual Studio Code
 .vscode/*

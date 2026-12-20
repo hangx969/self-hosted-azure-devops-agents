@@ -1,4 +1,4 @@
-resource "azurerm_storage_account" "sa-backend" {
+resource "azurerm_storage_account" "sa_backend" {
   name                              = var.name
   resource_group_name               = var.resource_group_name
   location                          = var.location
@@ -52,14 +52,14 @@ resource "azurerm_storage_account" "sa-backend" {
   }
 }
 
-resource "azurerm_storage_container" "container-backend" {
+resource "azurerm_storage_container" "container_backend" {
   name                  = "state"
-  storage_account_id    = azurerm_storage_account.sa-backend.id
+  storage_account_id    = azurerm_storage_account.sa_backend.id
   container_access_type = "private"
 }
 
-resource "azurerm_storage_container" "container-backend-backup" {
+resource "azurerm_storage_container" "container_backend_backup" {
   name                  = "state-backup"
-  storage_account_id    = azurerm_storage_account.sa-backend.id
+  storage_account_id    = azurerm_storage_account.sa_backend.id
   container_access_type = "private"
 }

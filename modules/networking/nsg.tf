@@ -1,7 +1,7 @@
-resource "azurerm_network_security_group" "nsg-subnet" {
-  name                = "nsg-${azurerm_subnet.subnet-vmss.name}"
+resource "azurerm_network_security_group" "nsg_subnet" {
+  name                = "nsg-${azurerm_subnet.subnet_vmss.name}"
   location            = var.location
-  resource_group_name = azurerm_subnet.subnet-vmss.resource_group_name
+  resource_group_name = azurerm_subnet.subnet_vmss.resource_group_name
   tags                = var.default_tags
 }
 
@@ -9,8 +9,8 @@ resource "azurerm_network_security_group" "nsg-subnet" {
 resource "azurerm_network_security_rule" "allow_ssh" {
   count = length(var.ssh_source_cidrs) > 0 ? 1 : 0
 
-  network_security_group_name = azurerm_network_security_group.nsg-subnet.name
-  resource_group_name         = azurerm_subnet.subnet-vmss.resource_group_name
+  network_security_group_name = azurerm_network_security_group.nsg_subnet.name
+  resource_group_name         = azurerm_subnet.subnet_vmss.resource_group_name
   name                        = "AllowSshInbound"
   direction                   = "Inbound"
   access                      = "Allow"
@@ -22,7 +22,7 @@ resource "azurerm_network_security_rule" "allow_ssh" {
   destination_address_prefix  = "*"
 }
 
-resource "azurerm_subnet_network_security_group_association" "bound-nsg-subnet-vmss" {
-  subnet_id                 = azurerm_subnet.subnet-vmss.id
-  network_security_group_id = azurerm_network_security_group.nsg-subnet.id
+resource "azurerm_subnet_network_security_group_association" "bound_nsg_subnet_vmss" {
+  subnet_id                 = azurerm_subnet.subnet_vmss.id
+  network_security_group_id = azurerm_network_security_group.nsg_subnet.id
 }

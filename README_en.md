@@ -61,22 +61,22 @@ flowchart LR
 
 | Location | Purpose | Key resources | Deployed by |
 |---|---|---|---|
-| `modules/shared_image_gallery` | The gallery itself | `shared_image_gallery_cn3` and its resource group | infra pipeline |
-| `modules/shared_images` | Image definition and build environment | `Ubuntu_2204_ADOagent_gen2`, `rg-image-build-chinanorth3`, `snet-image-build`, `uai-image` | infra pipeline |
+| `modules/shared-image-gallery` | The gallery itself | `shared_image_gallery_cn3` and its resource group | infra pipeline |
+| `modules/shared-images` | Image definition and build environment | `Ubuntu_2204_ADOagent_gen2`, `rg-image-build-chinanorth3`, `snet-image-build`, `uai-image` | infra pipeline |
 | `packer/` | Image contents | Image versions | image-build pipeline |
 | `modules/networking` | Agent and private endpoint subnets | `snet-agents-dev`, `snet-agents-prod`, `snet-agents-pe` + NSG | infra pipeline |
 | `modules/ado-agents` | Agent node pools | `vmss-agents-dev`, `vmss-agents-prod`, `uai-agents-dev`, `uai-agents-prod` | infra pipeline |
 | `key-vault.tf`, `agent-storage.tf` | Runtime dependencies | `kv-agents`, `saagents` (`devops-tools/install.sh`) | infra pipeline |
-| `modules/storage_account` | Reserved state storage | `sabackendcn3` | infra pipeline |
+| `modules/storage-account` | Reserved state storage | `sabackendcn3` | infra pipeline |
 | `autoscaler/` | Reclaims idle agents, restores capacity | CronJob + ConfigMap | autoscaler pipeline |
 
 ## Layout
 
 ```
 self-hosted-azure-devops-agents/
-├── main.tf / variables.tf / *.tf    # single Terraform root
-├── terraform.tfvars.example
-├── modules/                         # shared_image_gallery / shared_images / storage_account / networking / ado-agents
+├── versions.tf / backend.tf / providers.tf / variables.tf / *.tf    # single Terraform root
+├── terraform.auto.tfvars
+├── modules/                         # shared-image-gallery / shared-images / storage-account / networking / ado-agents
 ├── packer/
 │   ├── ado-image-ubuntu.json        # stays JSON: PackerBuild@1 does not support HCL2
 │   └── scripts/                     # default-packages / custom_packages / ado_agent_packages
@@ -96,14 +96,14 @@ self-hosted-azure-devops-agents/
 
 | Item | Manual or code | Where |
 |---|---|---|
-| VNet `vnet-agents` (resource group `rg-agents`) | Manual | An existing VNet; `var.vnet` only references it |
+| VNet `vnet-agents` (resource group `rg-agents`) | Manual | An existing VNet; `var.network.vnet` only references it |
 | Private DNS zones and zone groups | Manual | Bound by hand after the Key Vault and blob private endpoints exist |
 | ADO PAT | Manual | Stored as `agents-secret` in `kv-agents` |
 | ADO agent pools | Manual | `pool_agents-dev`, `pool_agents-prod` |
 | ADO environment | Manual | `lz-cn-agents`, where the manual approval before apply lives |
 | Service connection | Manual | Must cover the gallery, the build resource group, the agent resource groups and `rg-devopstools` |
 | SPN credentials for Packer | Manual | Secret pipeline variables `PACKER_CLIENT_ID` / `PACKER_CLIENT_SECRET` |
-| Pipeline variables | Manual | `TENANT_ID`, `SUBSCRIPTION_ID`, `ADO_ORG_URL`, `ADMIN_PRINCIPAL_IDS` |
+| Variable values | Manual | Committed in `terraform.auto.tfvars`: tenant, subscription, ADO organization URL, principal ids |
 | AKS and workload identity | Manual | Bound to the autoscaler service account |
 
 <details>
@@ -112,14 +112,14 @@ self-hosted-azure-devops-agents/
 - **Private DNS zones**: both private endpoints carry `ignore_changes = [private_dns_zone_group]`, so Terraform never touches DNS. Add the zone groups for `privatelink.vaultcore.azure.cn` and `privatelink.blob.core.chinacloudapi.cn` by hand.
 - **PAT**: `kv-agents` has public access and access keys disabled, so the secret can only be written from inside the VNet with RBAC.
 - **SPN permissions**: the infra pipeline creates role assignments, so it needs `Microsoft.Authorization/roleAssignments/write` on top of Contributor.
-- **Agent pool names**: `agent_pool_name` is a prefix; the real pools are `<prefix>-dev` and `<prefix>-prod`.
-- **First apply**: set `vmss_instance_count` to 0. A freshly created image definition has no version yet, so instances cannot start; publish the first image version before raising the capacity.
+- **Agent pool names**: each environment gives its own pool name prefix in `agent_pools.environments`; the real pools are `<prefix>-dev` and `<prefix>-prod`.
+- **First apply**: set `agent_pools.instance_count` to 0. A freshly created image definition has no version yet, so instances cannot start; publish the first image version before raising the capacity.
 
 </details>
 
 ## How to use
 
-1. Fill in `terraform.tfvars` (or the infra pipeline variables) and set `vmss_instance_count` to 0.
+1. Fill in the tenant, subscription, ADO organization URL and principal ids in `terraform.auto.tfvars`, and set `agent_pools.instance_count` to 0.
 2. Queue the **infra pipeline** from `main`. Apply only runs on main; other branches only produce a plan.
 3. Complete the manual prerequisites: PAT, agent pools, private DNS zone groups.
 4. Run the **image-build pipeline** to publish the first image version.
@@ -217,7 +217,7 @@ The pipeline concatenates the three scripts into one before handing it to Packer
 - Microsoft publishes no checksums for the agent package, so the script only verifies that the key files exist after extraction.
 - The agent version is resolved from the GitHub API by default (unauthenticated, rate limited). Pin `AGENT_VERSION` when you need reproducible builds.
 - The autoscaler image uses a tag, not a digest.
-- `sabackendcn3` created by `modules/storage_account` is not the backend the pipelines actually use (`satfstateagents` is).
+- `sabackendcn3` created by `modules/storage-account` is not the backend the pipelines actually use (`satfstateagents` is).
 - Reachability of the apt mirror from Azure China has not been verified.
 
 ## License

@@ -1,5 +1,5 @@
 # create new resource group for the VMSS
-resource "azurerm_resource_group" "rg-vmss" {
+resource "azurerm_resource_group" "rg_vmss" {
   name     = "${var.vmss_resource_group_name}-${var.environment}"
   location = var.location
   tags     = var.default_tags
@@ -7,8 +7,8 @@ resource "azurerm_resource_group" "rg-vmss" {
 
 # create vmss
 resource "azurerm_linux_virtual_machine_scale_set" "vmss" {
-  resource_group_name         = azurerm_resource_group.rg-vmss.name
-  location                    = azurerm_resource_group.rg-vmss.location
+  resource_group_name         = azurerm_resource_group.rg_vmss.name
+  location                    = azurerm_resource_group.rg_vmss.location
   name                        = local.vmss_name
   sku                         = var.vmss.size
   instances                   = var.vmss.count
@@ -38,7 +38,7 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss" {
 
   identity {
     type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.uai-vmss.id]
+    identity_ids = [azurerm_user_assigned_identity.uai_vmss.id]
   }
 
   os_disk {
@@ -66,11 +66,11 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss" {
     ignore_changes = [instances]
   }
 
-  depends_on = [azurerm_user_assigned_identity.uai-vmss]
+  depends_on = [azurerm_user_assigned_identity.uai_vmss]
 }
 
 # create extension for VMSS
-resource "azurerm_virtual_machine_scale_set_extension" "extension-vmss" {
+resource "azurerm_virtual_machine_scale_set_extension" "extension_vmss" {
   name                         = "register_agent"
   virtual_machine_scale_set_id = azurerm_linux_virtual_machine_scale_set.vmss.id
   publisher                    = "Microsoft.Azure.Extensions"
@@ -90,11 +90,11 @@ resource "azurerm_virtual_machine_scale_set_extension" "extension-vmss" {
       local.vmss_name,
       var.vmss.username,
       var.ado_organization_url,
-      azurerm_user_assigned_identity.uai-vmss.client_id,
+      azurerm_user_assigned_identity.uai_vmss.client_id,
       "> ${local.log_file}",
     ])
     managedIdentity = {
-      clientId = azurerm_user_assigned_identity.uai-vmss.client_id
+      clientId = azurerm_user_assigned_identity.uai_vmss.client_id
     }
   })
 }

@@ -23,8 +23,6 @@ stages:
         steps:
           - checkout: self
 
-          - template: generate-tfvars.yml
-
           - task: TerraformInstaller@0
             inputs:
               terraformVersion: $(TF_VERSION)
@@ -80,8 +78,6 @@ stages:
           runOnce:
             deploy:
               steps:
-                - template: generate-tfvars.yml
-
                 - task: TerraformInstaller@0
                   inputs:
                     terraformVersion: $(TF_VERSION)

@@ -14,13 +14,6 @@ variables:
   BACKEND_CONTAINER: "tfstate"
   BACKEND_KEY: "agents.tfstate"
 
-# 必填变量，排队时可以覆盖；admin_principal_ids 是 HCL 列表字面量
-  TENANT_ID: "00000000-0000-0000-0000-000000000000"
-  SUBSCRIPTION_ID: "00000000-0000-0000-0000-000000000000"
-  ADO_ORG_URL: "https://dev.azure.com/myorg"
-  ADMIN_PRINCIPAL_IDS: '["00000000-0000-0000-0000-000000000000"]'
-  LOCATION: "chinanorth3"
-
 stages:
   - template: "templates/terraform-infra.yml"
     parameters:

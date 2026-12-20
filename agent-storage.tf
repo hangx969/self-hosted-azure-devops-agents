@@ -1,8 +1,8 @@
 # 存放 install.sh 的存储账号：VMSS 实例通过私有终结点 + 用户分配标识下载它
-resource "azurerm_storage_account" "sa-vmss" {
-  name                              = var.sa_name
+resource "azurerm_storage_account" "sa_vmss" {
+  name                              = var.agent_runtime.storage.name
   location                          = var.location
-  resource_group_name               = azurerm_resource_group.rg-devopstools.name
+  resource_group_name               = azurerm_resource_group.rg_devopstools.name
   account_kind                      = "StorageV2"
   account_tier                      = "Standard"
   account_replication_type          = "GZRS"
@@ -54,15 +54,15 @@ resource "azurerm_storage_account" "sa-vmss" {
 }
 
 resource "azurerm_storage_container" "container" {
-  name                  = var.container_name
-  storage_account_id    = azurerm_storage_account.sa-vmss.id
+  name                  = var.agent_runtime.storage.container_name
+  storage_account_id    = azurerm_storage_account.sa_vmss.id
   container_access_type = "private"
 }
 
 # Import install.sh into the storage container
 resource "azurerm_storage_blob" "install_script" {
   name                   = "install.sh"
-  storage_account_name   = azurerm_storage_account.sa-vmss.name
+  storage_account_name   = azurerm_storage_account.sa_vmss.name
   storage_container_name = azurerm_storage_container.container.name
   type                   = "Block"
   source                 = "modules/ado-agents/extension/install.sh"

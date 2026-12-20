@@ -1,18 +1,3 @@
-terraform {
-  required_version = ">= 1.11.0"
-
-  required_providers {
-    azurerm = {
-      source  = "hashicorp/azurerm"
-      version = ">= 4.23.0, < 5.0.0"
-    }
-  }
-
-  backend "azurerm" {
-    environment = "china"
-  }
-}
-
 provider "azurerm" {
   features {}
   environment                     = "china"

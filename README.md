@@ -61,22 +61,22 @@ flowchart LR
 
 | 位置 | 作用 | 关键资源 | 谁来部署 |
 |---|---|---|---|
-| `modules/shared_image_gallery` | 镜像库 | `shared_image_gallery_cn3` 及其资源组 | infra 流水线 |
-| `modules/shared_images` | 镜像定义与构建环境 | `Ubuntu_2204_ADOagent_gen2`、`rg-image-build-chinanorth3`、`snet-image-build`、`uai-image` | infra 流水线 |
+| `modules/shared-image-gallery` | 镜像库 | `shared_image_gallery_cn3` 及其资源组 | infra 流水线 |
+| `modules/shared-images` | 镜像定义与构建环境 | `Ubuntu_2204_ADOagent_gen2`、`rg-image-build-chinanorth3`、`snet-image-build`、`uai-image` | infra 流水线 |
 | `packer/` | 镜像内容 | 镜像版本 | image-build 流水线 |
 | `modules/networking` | agent 与私有终结点子网 | `snet-agents-dev`、`snet-agents-prod`、`snet-agents-pe` + NSG | infra 流水线 |
 | `modules/ado-agents` | agent 节点池 | `vmss-agents-dev`、`vmss-agents-prod`、`uai-agents-dev`、`uai-agents-prod` | infra 流水线 |
 | `key-vault.tf`、`agent-storage.tf` | agent 运行依赖 | `kv-agents`、`saagents`（`devops-tools/install.sh`） | infra 流水线 |
-| `modules/storage_account` | 预留的 state 存储 | `sabackendcn3` | infra 流水线 |
+| `modules/storage-account` | 预留的 state 存储 | `sabackendcn3` | infra 流水线 |
 | `autoscaler/` | 回收空闲 agent、补齐容量 | CronJob + ConfigMap | autoscaler 流水线 |
 
 ## 目录结构
 
 ```
 self-hosted-azure-devops-agents/
-├── main.tf / variables.tf / *.tf    # 单一 Terraform root
-├── terraform.tfvars.example
-├── modules/                         # shared_image_gallery / shared_images / storage_account / networking / ado-agents
+├── versions.tf / backend.tf / providers.tf / variables.tf / *.tf    # 单一 Terraform root
+├── terraform.auto.tfvars
+├── modules/                         # shared-image-gallery / shared-images / storage-account / networking / ado-agents
 ├── packer/
 │   ├── ado-image-ubuntu.json        # 保留 JSON：PackerBuild@1 不支持 HCL2
 │   └── scripts/                     # default-packages / custom_packages / ado_agent_packages
@@ -96,14 +96,14 @@ self-hosted-azure-devops-agents/
 
 | 项 | 手工还是代码 | 在哪里配 |
 |---|---|---|
-| VNet `vnet-agents`（资源组 `rg-agents`） | 手工 | 已有的 VNet，`var.vnet` 只引用不创建 |
+| VNet `vnet-agents`（资源组 `rg-agents`） | 手工 | 已有的 VNet，`var.network.vnet` 只引用不创建 |
 | 私有 DNS zone 与 zone group | 手工 | Key Vault 与 blob 的私有终结点建好后手工绑定 |
 | ADO PAT | 手工 | 写进 `kv-agents` 的 `agents-secret` |
 | ADO agent pool | 手工 | `pool_agents-dev`、`pool_agents-prod` |
 | ADO environment | 手工 | `lz-cn-agents`，apply 前的人工审批挂在这里 |
 | service connection | 手工 | 需要同时覆盖镜像库、构建资源组、agent 资源组和 `rg-devopstools` |
 | Packer 用的 SPN 密钥 | 手工 | ADO 里的 secret 变量 `PACKER_CLIENT_ID` / `PACKER_CLIENT_SECRET` |
-| 流水线变量 | 手工 | `TENANT_ID`、`SUBSCRIPTION_ID`、`ADO_ORG_URL`、`ADMIN_PRINCIPAL_IDS` |
+| 变量取值 | 手工 | 随仓库提交的 `terraform.auto.tfvars`：租户、订阅、ADO 组织 URL、授权主体 id |
 | AKS 与 workload identity | 手工 | autoscaler 的 service account 绑定 |
 
 <details>
@@ -112,14 +112,14 @@ self-hosted-azure-devops-agents/
 - **私有 DNS zone**：两个私有终结点都带了 `ignore_changes = [private_dns_zone_group]`，Terraform 不会碰 DNS 配置，需要手工给 `privatelink.vaultcore.azure.cn` 和 `privatelink.blob.core.chinacloudapi.cn` 加上 zone group。
 - **PAT**：`kv-agents` 关掉了公网访问和 access key，只能在 VNet 内用 RBAC 写 secret。
 - **SPN 权限**：infra 流水线要建角色授权，所以除了 Contributor 还需要 `Microsoft.Authorization/roleAssignments/write`。
-- **agent pool 名称**：`agent_pool_name` 变量是前缀，实际 pool 是 `<前缀>-dev` 和 `<前缀>-prod`。
-- **首次 apply**：`vmss_instance_count` 先设 0。镜像定义刚建好时还没有版本，实例起不来；发布第一个镜像版本后再把容量调上去。
+- **agent pool 名称**：每个环境在 `agent_pools.environments` 里给出自己的 pool 名称前缀，实际 pool 是 `<前缀>-dev` 和 `<前缀>-prod`。
+- **首次 apply**：`agent_pools.instance_count` 先设 0。镜像定义刚建好时还没有版本，实例起不来；发布第一个镜像版本后再把容量调上去。
 
 </details>
 
 ## 使用步骤
 
-1. 填 `terraform.tfvars`（或 infra 流水线的变量），把 `vmss_instance_count` 设成 0。
+1. 填 `terraform.auto.tfvars` 里的租户、订阅、ADO 组织 URL 与授权主体 id，把 `agent_pools.instance_count` 设成 0。
 2. 在 `main` 分支排队跑 **infra 流水线**。apply 只在 main 上执行，其他分支只出 plan。
 3. 手工补齐前置条件里的 PAT、agent pool、私有 DNS zone group。
 4. 跑 **image-build 流水线**，发布第一个镜像版本。
@@ -217,7 +217,7 @@ CronJob 设了 `concurrencyPolicy: Forbid`，一轮没跑完不会起下一轮�
 - 微软没有发布 agent 包的校验和，脚本只检查解包后的关键文件是否齐全。
 - agent 版本默认从 GitHub API 解析（未认证，有限流），需要稳定复现时用 `AGENT_VERSION` 钉版本。
 - autoscaler 的镜像用的是 tag，没有钉 digest。
-- `modules/storage_account` 创建的 `sabackendcn3` 不是流水线实际用的 backend（实际用的是 `satfstateagents`）。
+- `modules/storage-account` 创建的 `sabackendcn3` 不是流水线实际用的 backend（实际用的是 `satfstateagents`）。
 - apt 源在中国区的可达性没有验证过。
 
 ## License
