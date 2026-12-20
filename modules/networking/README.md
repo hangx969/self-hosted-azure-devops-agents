@@ -1,25 +1,29 @@
+# networking
+
+在已有的 VNet 里建一个子网并绑定 NSG。`ssh_source_cidrs` 传空列表时不建 SSH 规则，
+私有终结点子网就是这样用的。
+
 <!-- BEGIN_AUTOMATED_TF_DOCS_BLOCK -->
 ## Requirements
 
-No requirements.
+| Name | Version |
+|------|---------|
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.23.0, < 5.0.0 |
 ## Usage
 Basic usage of this module is as follows:
 ```terraform
 module "example" {
   	 source  = "<module-path>"
         
+	 # Required variables
+        	 subnet  = 
+        	 vnet  = 
+        
 	 # Optional variables
+        	 default_tags  = {}
         	 location  = "chinanorth3"
-        	 subnet-vmss  = {
-  "address_prefixes": [
-    "10.0.0.0/24"
-  ],
-  "name": "snet-agents"
-}
-        	 vnet-vmss  = {
-  "resource_group_name": "rg-agents",
-  "virtual_network_name": "vnet-agents"
-}
+        	 ssh_source_cidrs  = []
 }
 ```
 ## Resources
@@ -27,9 +31,7 @@ module "example" {
 | Name | Type |
 |------|------|
 | [azurerm_network_security_group.nsg-subnet](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/network_security_group) | resource |
-| [azurerm_network_security_rule.allow_subnet_comms](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/network_security_rule) | resource |
-| [azurerm_network_security_rule.allow_telecom_ip](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/network_security_rule) | resource |
-| [azurerm_network_security_rule.allow_unicom_ip](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/network_security_rule) | resource |
+| [azurerm_network_security_rule.allow_ssh](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/network_security_rule) | resource |
 | [azurerm_subnet.subnet-vmss](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/subnet) | resource |
 | [azurerm_subnet_network_security_group_association.bound-nsg-subnet-vmss](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/subnet_network_security_group_association) | resource |
 | [azurerm_virtual_network.vnet-vmss](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/virtual_network) | data source |
@@ -38,13 +40,15 @@ module "example" {
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_location"></a> [location](#input\_location) | n/a | `string` | `"chinanorth3"` | no |
-| <a name="input_subnet-vmss"></a> [subnet-vmss](#input\_subnet-vmss) | vmss subnet parameters | <pre>object({<br/>        name                 = string<br/>        address_prefixes     = list(string)<br/>    })</pre> | <pre>{<br/>  "address_prefixes": [<br/>    "10.0.0.0/24"<br/>  ],<br/>  "name": "snet-agents"<br/>}</pre> | no |
-| <a name="input_vnet-vmss"></a> [vnet-vmss](#input\_vnet-vmss) | vmss vnet parameters | <pre>object({<br/>        virtual_network_name = string<br/>        resource_group_name  = string<br/>    })</pre> | <pre>{<br/>  "resource_group_name": "rg-agents",<br/>  "virtual_network_name": "vnet-agents"<br/>}</pre> | no |
+| <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | 默认标签 | `map(string)` | `{}` | no |
+| <a name="input_location"></a> [location](#input\_location) | 资源所在区域 | `string` | `"chinanorth3"` | no |
+| <a name="input_ssh_source_cidrs"></a> [ssh\_source\_cidrs](#input\_ssh\_source\_cidrs) | 允许 SSH 入站的来源网段；空列表表示不创建 SSH 规则 | `list(string)` | `[]` | no |
+| <a name="input_subnet"></a> [subnet](#input\_subnet) | 要创建的子网 | <pre>object({<br/>    name             = string<br/>    address_prefixes = list(string)<br/>  })</pre> | n/a | yes |
+| <a name="input_vnet"></a> [vnet](#input\_vnet) | 子网所在的已有 VNet | <pre>object({<br/>    resource_group_name  = string<br/>    virtual_network_name = string<br/>  })</pre> | n/a | yes |
 
 ## Outputs
 
 | Name | Description |
 |------|-------------|
-| <a name="output_output-subnet-vmss"></a> [output-subnet-vmss](#output\_output-subnet-vmss) | The subnet object for the VMSS |
+| <a name="output_subnet_id"></a> [subnet\_id](#output\_subnet\_id) | 子网资源 ID |
 <!-- END_AUTOMATED_TF_DOCS_BLOCK -->

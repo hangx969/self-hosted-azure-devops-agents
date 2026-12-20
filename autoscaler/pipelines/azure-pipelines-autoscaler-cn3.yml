@@ -10,7 +10,7 @@ parameters:
     default: 'lz-cn-spn-self-hosted-agents-dev'
   - name: agentPool
     type: string
-    default: 'LZ-cn-self-hosted-agents-dev'
+    default: 'pool_agents-dev'
 
 stages:
   - stage: ${{ parameters.pipelineName }}_Build

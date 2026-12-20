@@ -1,7 +1,16 @@
+# ado-agents
+
+一个环境一套 agent：资源组、VMSS、用户分配标识、角色授权，以及把实例注册进
+`<agent_pool_name>-<environment>` 的 CustomScript 扩展。实例开机后自己从 Key Vault
+取 PAT、跑 `config.sh --unattended` 并启动 agent 服务。
+
 <!-- BEGIN_AUTOMATED_TF_DOCS_BLOCK -->
 ## Requirements
 
-No requirements.
+| Name | Version |
+|------|---------|
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.23.0, < 5.0.0 |
 ## Usage
 Basic usage of this module is as follows:
 ```terraform
@@ -9,30 +18,20 @@ module "example" {
   	 source  = "<module-path>"
         
 	 # Required variables
-        	 subnet-vmss-id  = 
+        	 ado_organization_url  = 
+        	 agent_storage  = 
+        	 image_gallery_id  = 
+        	 key_vault  = 
+        	 source_image_id  = 
+        	 subnet_id  = 
+        	 vmss  = 
         
 	 # Optional variables
+        	 admin_ssh_public_key  = null
         	 default_tags  = {}
+        	 encryption_at_host_enabled  = true
         	 environment  = "dev"
-        	 image_gallery  = {
-  "gallery_name": "shared_image_gallery_cn3",
-  "image_definition_name": "Ubuntu_2204_agent_gen1",
-  "resource_group_name": "rg-shared-image-gallery-chinanorth3"
-}
-        	 kv-name  = "kv-agents"
-        	 kv-secret  = "agents-secret"
         	 location  = "chinanorth3"
-        	 rg-devopstools  = "/subscriptions/12345678-1234-1234-1234-123456789012/resourceGroups/rg-devopstools-chinanorth3"
-        	 sa-vmss-container  = "container-agents"
-        	 sa-vmss-name  = "saagents"
-        	 vmss  = {
-  "count": 2,
-  "image_version": "latest",
-  "name": "vmss-agents",
-  "pool_name": "pool_agents",
-  "size": "Standard_D4ds_v5",
-  "username": "lxadmin"
-}
         	 vmss_resource_group_name  = "rg-agents"
 }
 ```
@@ -47,30 +46,29 @@ module "example" {
 | [azurerm_role_assignment.sa-vmss-role-assignment-uai](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/role_assignment) | resource |
 | [azurerm_user_assigned_identity.uai-vmss](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/user_assigned_identity) | resource |
 | [azurerm_virtual_machine_scale_set_extension.extension-vmss](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/virtual_machine_scale_set_extension) | resource |
-| [tls_private_key.ssh](https://registry.terraform.io/providers/hashicorp/tls/latest/docs/resources/private_key) | resource |
-| [azurerm_resource_group.rg-image-vmss](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/resource_group) | data source |
-| [azurerm_shared_image.image-vmss](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/shared_image) | data source |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | value of default tags, e.g. owner, project, service, etc. | `map(string)` | `{}` | no |
-| <a name="input_environment"></a> [environment](#input\_environment) | value of environment tag, e.g. dev, prod | `string` | `"dev"` | no |
-| <a name="input_image_gallery"></a> [image\_gallery](#input\_image\_gallery) | Image gallery parameters for vmss | <pre>object({<br/>    image_definition_name = string<br/>    gallery_name          = string<br/>    resource_group_name   = string<br/>  })</pre> | <pre>{<br/>  "gallery_name": "shared_image_gallery_cn3",<br/>  "image_definition_name": "Ubuntu_2204_agent_gen1",<br/>  "resource_group_name": "rg-shared-image-gallery-chinanorth3"<br/>}</pre> | no |
-| <a name="input_kv-name"></a> [kv-name](#input\_kv-name) | Name of the key vault for vmss | `string` | `"kv-agents"` | no |
-| <a name="input_kv-secret"></a> [kv-secret](#input\_kv-secret) | Name of the secret in the key vault for vmss | `string` | `"agents-secret"` | no |
-| <a name="input_location"></a> [location](#input\_location) | The Azure Region where all resources should be created. | `string` | `"chinanorth3"` | no |
-| <a name="input_rg-devopstools"></a> [rg-devopstools](#input\_rg-devopstools) | Scope of the role assignment for the vmss uai to access storage account and keyvault | `string` | `"/subscriptions/12345678-1234-1234-1234-123456789012/resourceGroups/rg-devopstools-chinanorth3"` | no |
-| <a name="input_sa-vmss-container"></a> [sa-vmss-container](#input\_sa-vmss-container) | Name of the storage account container for vmss | `string` | `"container-agents"` | no |
-| <a name="input_sa-vmss-name"></a> [sa-vmss-name](#input\_sa-vmss-name) | Name of the storage account for vmss | `string` | `"saagents"` | no |
-| <a name="input_subnet-vmss-id"></a> [subnet-vmss-id](#input\_subnet-vmss-id) | Subnet id for vmss | `string` | n/a | yes |
-| <a name="input_vmss"></a> [vmss](#input\_vmss) | VMSS configuration parameters | <pre>object({<br/>    name                  = string<br/>    size                  = string<br/>    username              = string<br/>    pool_name             = string<br/>    count                 = number<br/>    image_version         = string<br/>  })</pre> | <pre>{<br/>  "count": 2,<br/>  "image_version": "latest",<br/>  "name": "vmss-agents",<br/>  "pool_name": "pool_agents",<br/>  "size": "Standard_D4ds_v5",<br/>  "username": "lxadmin"<br/>}</pre> | no |
-| <a name="input_vmss_resource_group_name"></a> [vmss\_resource\_group\_name](#input\_vmss\_resource\_group\_name) | The name of the resource group in which to create the vmss | `string` | `"rg-agents"` | no |
+| <a name="input_admin_ssh_public_key"></a> [admin\_ssh\_public\_key](#input\_admin\_ssh\_public\_key) | 注入的 SSH 公钥（OpenSSH 格式）；null 表示不注入 | `string` | `null` | no |
+| <a name="input_ado_organization_url"></a> [ado\_organization\_url](#input\_ado\_organization\_url) | Azure DevOps 组织 URL，例如 https://dev.azure.com/myorg | `string` | n/a | yes |
+| <a name="input_agent_storage"></a> [agent\_storage](#input\_agent\_storage) | 存放 install.sh 的存储账号与容器 | <pre>object({<br/>    id             = string<br/>    name           = string<br/>    container_name = string<br/>  })</pre> | n/a | yes |
+| <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | 默认标签 | `map(string)` | `{}` | no |
+| <a name="input_encryption_at_host_enabled"></a> [encryption\_at\_host\_enabled](#input\_encryption\_at\_host\_enabled) | 是否开启主机加密；需要订阅已注册 EncryptionAtHost 功能 | `bool` | `true` | no |
+| <a name="input_environment"></a> [environment](#input\_environment) | 环境后缀，用于资源名与 ADO agent pool 名 | `string` | `"dev"` | no |
+| <a name="input_image_gallery_id"></a> [image\_gallery\_id](#input\_image\_gallery\_id) | Shared Image Gallery 资源 ID，作为 VMSS 标识读取镜像的角色授权范围 | `string` | n/a | yes |
+| <a name="input_key_vault"></a> [key\_vault](#input\_key\_vault) | 存放 ADO PAT 的 Key Vault | <pre>object({<br/>    id          = string<br/>    name        = string<br/>    secret_name = string<br/>  })</pre> | n/a | yes |
+| <a name="input_location"></a> [location](#input\_location) | 资源所在区域 | `string` | `"chinanorth3"` | no |
+| <a name="input_source_image_id"></a> [source\_image\_id](#input\_source\_image\_id) | Shared Image Gallery 镜像定义 ID，始终取最新版本 | `string` | n/a | yes |
+| <a name="input_subnet_id"></a> [subnet\_id](#input\_subnet\_id) | VMSS 网卡所在子网 ID | `string` | n/a | yes |
+| <a name="input_vmss"></a> [vmss](#input\_vmss) | VMSS 规格与注册到的 ADO agent pool 名前缀 | <pre>object({<br/>    name      = string<br/>    size      = string<br/>    username  = string<br/>    pool_name = string<br/>    count     = number<br/>  })</pre> | n/a | yes |
+| <a name="input_vmss_resource_group_name"></a> [vmss\_resource\_group\_name](#input\_vmss\_resource\_group\_name) | VMSS 资源组名前缀，实际名字为 <前缀>-<environment> | `string` | `"rg-agents"` | no |
 
 ## Outputs
 
 | Name | Description |
 |------|-------------|
-| <a name="output_vmss_managed_identity_id"></a> [vmss\_managed\_identity\_id](#output\_vmss\_managed\_identity\_id) | The user assigned identity id of the VMSS |
+| <a name="output_identity_client_id"></a> [identity\_client\_id](#output\_identity\_client\_id) | VMSS 用户分配标识的 client id |
+| <a name="output_identity_principal_id"></a> [identity\_principal\_id](#output\_identity\_principal\_id) | VMSS 用户分配标识的 principal id |
 <!-- END_AUTOMATED_TF_DOCS_BLOCK -->
