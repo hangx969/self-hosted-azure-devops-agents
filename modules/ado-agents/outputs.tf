@@ -1,4 +1,9 @@
-output "vmss_managed_identity_id" {
-  value = azurerm_linux_virtual_machine_scale_set.vmss.identity.0.principal_id
-  description = "The user assigned identity id of the VMSS"
+output "identity_principal_id" {
+  value       = azurerm_user_assigned_identity.uai-vmss.principal_id
+  description = "VMSS 用户分配标识的 principal id"
+}
+
+output "identity_client_id" {
+  value       = azurerm_user_assigned_identity.uai-vmss.client_id
+  description = "VMSS 用户分配标识的 client id"
 }

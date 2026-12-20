@@ -1,94 +1,84 @@
 variable "vmss_resource_group_name" {
   type        = string
-  description = "The name of the resource group in which to create the vmss"
+  description = "VMSS 资源组名前缀，实际名字为 <前缀>-<environment>"
   default     = "rg-agents"
 }
 
 variable "location" {
   type        = string
-  description = "The Azure Region where all resources should be created."
+  description = "资源所在区域"
   default     = "chinanorth3"
 }
 
 variable "environment" {
   type        = string
-  description = "value of environment tag, e.g. dev, prod"
+  description = "环境后缀，用于资源名与 ADO agent pool 名"
   default     = "dev"
 }
 
 variable "default_tags" {
   type        = map(string)
-  description = "value of default tags, e.g. owner, project, service, etc."
+  description = "默认标签"
   default     = {}
 }
 
-variable "image_gallery" {
-  description = "Image gallery parameters for vmss"
-  type = object({
-    image_definition_name = string
-    gallery_name          = string
-    resource_group_name   = string
-  })
-  default = {
-    image_definition_name = "Ubuntu_2204_agent_gen1",
-    gallery_name          = "shared_image_gallery_cn3",
-    resource_group_name   = "rg-shared-image-gallery-chinanorth3"
-  }
-}
-
 variable "vmss" {
-  description = "VMSS configuration parameters"
   type = object({
-    name                  = string
-    size                  = string
-    username              = string
-    pool_name             = string
-    count                 = number
-    image_version         = string
+    name      = string
+    size      = string
+    username  = string
+    pool_name = string
+    count     = number
   })
-  default = {
-    name                   = "vmss-agents", # Default name of the VMSS
-    size                   = "Standard_D4ds_v5", # Default size of the VMSS
-    username               = "lxadmin", # Default username for the VMSS
-    pool_name              = "pool_agents", # Default name for the VMSS to register to azure devops agent pool
-    count                  = 2,
-    image_version          = "latest"
-  }
+  description = "VMSS 规格与注册到的 ADO agent pool 名前缀"
 }
 
-variable "subnet-vmss-id" {
+variable "subnet_id" {
   type        = string
-  description = "Subnet id for vmss"
+  description = "VMSS 网卡所在子网 ID"
 }
 
-# keyvault parameters
-variable "kv-name" {
+variable "admin_ssh_public_key" {
   type        = string
-  description = "Name of the key vault for vmss"
-  default     = "kv-agents"
+  description = "注入的 SSH 公钥（OpenSSH 格式）；null 表示不注入"
+  default     = null
 }
 
-variable "kv-secret" {
+variable "source_image_id" {
   type        = string
-  description = "Name of the secret in the key vault for vmss"
-  default     = "agents-secret"
+  description = "Shared Image Gallery 镜像定义 ID，始终取最新版本"
 }
 
-# storage parameters
-variable "sa-vmss-name" {
+variable "image_gallery_id" {
   type        = string
-  description = "Name of the storage account for vmss"
-  default     = "saagents"
+  description = "Shared Image Gallery 资源 ID，作为 VMSS 标识读取镜像的角色授权范围"
 }
 
-variable "sa-vmss-container" {
-  type        = string
-  description = "Name of the storage account container for vmss"
-  default     = "container-agents"
+variable "key_vault" {
+  type = object({
+    id          = string
+    name        = string
+    secret_name = string
+  })
+  description = "存放 ADO PAT 的 Key Vault"
 }
 
-variable "rg-devopstools" {
+variable "agent_storage" {
+  type = object({
+    id             = string
+    name           = string
+    container_name = string
+  })
+  description = "存放 install.sh 的存储账号与容器"
+}
+
+variable "ado_organization_url" {
   type        = string
-  description = "Scope of the role assignment for the vmss uai to access storage account and keyvault"
-  default     = "/subscriptions/12345678-1234-1234-1234-123456789012/resourceGroups/rg-devopstools-chinanorth3"
+  description = "Azure DevOps 组织 URL，例如 https://dev.azure.com/myorg"
+}
+
+variable "encryption_at_host_enabled" {
+  type        = bool
+  description = "是否开启主机加密；需要订阅已注册 EncryptionAtHost 功能"
+  default     = true
 }

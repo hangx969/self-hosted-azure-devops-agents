@@ -6,9 +6,7 @@ system_info:
     default_user:
         groups: [docker]
 
+# 软件包与 docker 的 enable 都已在镜像里完成（见 packer/scripts），
+# 开机只确保 docker 已经起来，不做 apt update/upgrade。
 runcmd:
-    - apt-get update
-    - apt-get upgrade -y
-    - systemctl enable docker
     - systemctl start docker
-    - chmod 666 /var/run/docker.sock

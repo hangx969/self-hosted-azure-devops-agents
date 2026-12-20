@@ -1,4 +1,5 @@
 resource "azurerm_resource_group" "rg-devopstools" {
-  name     = "rg-devopstools-chinanorth3"
+  name     = var.devops_tools_resource_group_name
   location = var.location
+  tags     = var.default_tags
 }

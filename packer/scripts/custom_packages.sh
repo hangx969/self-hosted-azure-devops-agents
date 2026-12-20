@@ -1,27 +1,30 @@
 #!/usr/bin/env bash
+# 追加到 default-packages.sh 末尾执行：安装流水线需要的工具链。
+set -euo pipefail
 
-set -e
-# Non-interactive installation of packages required for the build agent
 export DEBIAN_FRONTEND=noninteractive
 
-# Install custom packages
 echo "Getting custom package gpgs..."
 mkdir -p /etc/apt/keyrings
 
-curl -sLS https://packages.microsoft.com/keys/microsoft.asc        | gpg --dearmor | tee /etc/apt/keyrings/microsoft.gpg > /dev/null
-curl -sLS https://baltocdn.com/helm/signing.asc                    | gpg --dearmor | tee /etc/apt/keyrings/helm.gpg      > /dev/null
-curl -sLS https://apt.releases.hashicorp.com/gpg                   | gpg --dearmor | tee /etc/apt/keyrings/hashicorp.gpg > /dev/null
-curl -sLS https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | tee /etc/apt/keyrings/trivy.gpg     > /dev/null
-curl -sLS https://mirror.azure.cn/docker-ce/linux/ubuntu/gpg       | gpg --dearmor | tee /etc/apt/keyrings/docker.gpg    > /dev/null
+declare -A REPO_KEYS=(
+    [helm]="https://baltocdn.com/helm/signing.asc"
+    [hashicorp]="https://apt.releases.hashicorp.com/gpg"
+    [trivy]="https://aquasecurity.github.io/trivy-repo/deb/public.key"
+    [docker]="https://mirror.azure.cn/docker-ce/linux/ubuntu/gpg"
+)
+
+for name in "${!REPO_KEYS[@]}"; do
+    curl -fsSL --retry 5 --retry-delay 5 "${REPO_KEYS[$name]}" -o "/tmp/${name}.asc"
+    gpg --dearmor --yes -o "/etc/apt/keyrings/${name}.gpg" "/tmp/${name}.asc"
+done
 
 OS_NAME=$(lsb_release -cs)
 PACKAGE_ARCH=$(dpkg --print-architecture)
-echo "deb [arch=$PACKAGE_ARCH signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/azure-cli $OS_NAME main"    | tee /etc/apt/sources.list.d/azure-cli.list
-# echo "deb [arch=$PACKAGE_ARCH signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/ubuntu/22.04/prod $OS_NAME main"  | tee /etc/apt/sources.list.d/microsoft-prod.list
-echo "deb [arch=$PACKAGE_ARCH signed-by=/etc/apt/keyrings/helm.gpg] https://baltocdn.com/helm/stable/debian/ all main"                    | tee /etc/apt/sources.list.d/helm-stable-debian.list
-echo "deb [arch=$PACKAGE_ARCH signed-by=/etc/apt/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com $OS_NAME main"                | tee /etc/apt/sources.list.d/hashicorp.list
-echo "deb [arch=$PACKAGE_ARCH signed-by=/etc/apt/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb $OS_NAME main"         | tee /etc/apt/sources.list.d/trivy.list
-echo "deb [arch=$PACKAGE_ARCH signed-by=/etc/apt/keyrings/docker.gpg] https://mirror.azure.cn/docker-ce/linux/ubuntu $OS_NAME stable"     | tee /etc/apt/sources.list.d/docker.list
+echo "deb [arch=$PACKAGE_ARCH signed-by=/etc/apt/keyrings/helm.gpg] https://baltocdn.com/helm/stable/debian/ all main"                | tee /etc/apt/sources.list.d/helm-stable-debian.list
+echo "deb [arch=$PACKAGE_ARCH signed-by=/etc/apt/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com $OS_NAME main"           | tee /etc/apt/sources.list.d/hashicorp.list
+echo "deb [arch=$PACKAGE_ARCH signed-by=/etc/apt/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb $OS_NAME main"    | tee /etc/apt/sources.list.d/trivy.list
+echo "deb [arch=$PACKAGE_ARCH signed-by=/etc/apt/keyrings/docker.gpg] https://mirror.azure.cn/docker-ce/linux/ubuntu $OS_NAME stable" | tee /etc/apt/sources.list.d/docker.list
 
 # Update and upgrade packages
 while ! apt-get update && apt-get upgrade -y; do
@@ -43,10 +46,10 @@ while ! apt-get install -y python3.11 python3.12 pip; do
   sleep 3
 done
 
-# Install azure-cli, helm, terraform, trivy
-echo "Installing azure-cli, helm, terraform, trivy..."
-while ! apt-get install -y azure-cli helm terraform trivy; do
-  echo "Failed to install azure-cli, helm, terraform, trivy. Retrying..."
+# Install helm, terraform, trivy
+echo "Installing helm, terraform, trivy..."
+while ! apt-get install -y helm terraform trivy; do
+  echo "Failed to install helm, terraform, trivy. Retrying..."
   sleep 3
 done
 
@@ -56,9 +59,11 @@ while ! apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-p
   echo "Failed to install Docker. Retrying..."
   sleep 3
 done
+# 实例开机时不再做 apt 操作，docker 的开机自启在这里固化进镜像
+systemctl enable docker
 
 # Install kubectl
-curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.28/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.28/deb/Release.key | gpg --dearmor --yes -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.28/deb/ /' | tee /etc/apt/sources.list.d/kubernetes.list
 echo "Installing kubectl..."
 apt-get update
@@ -85,7 +90,6 @@ done
 echo "Install helm-diff plugin..."
 export HELM_PLUGINS=/usr/local/share/helm/plugins
 mkdir -p $HELM_PLUGINS
-# helm env
 while ! helm plugin install https://github.com/databus23/helm-diff; do
   echo "Failed to install helm-diff plugin. Retrying..."
   sleep 3
@@ -126,15 +130,25 @@ JAVA_17="$(sdk list java | grep -o -E " 17(\.[0-9]+)?(\.[0-9]+)?-tem " | sort -r
 JAVA_21="$(sdk list java | grep -o -E " 21(\.[0-9]+)?(\.[0-9]+)?-tem " | sort -r | head -1 | tr -d '[:blank:]')"
 MAVEN_3="$(sdk list maven | grep -o -E " 3(\.[0-9]+)?(\.[0-9]+)? " | sort -r | head -1 | tr -d '[:blank:]')"
 
+if [ -z "$JAVA_17" ] || [ -z "$JAVA_21" ] || [ -z "$MAVEN_3" ]; then
+  echo "Failed to resolve SDKMAN candidate versions" >&2
+  exit 1
+fi
+
+# sdk install 对已安装的版本会返回失败，重试循环里要把它当成成功
+sdk_install() {
+  local candidate="$1" version="$2"
+  if [ -d "${SDKMAN_DIR}/candidates/${candidate}/${version}" ]; then
+    echo "${candidate} ${version} already installed"
+    return 0
+  fi
+  sdk install "$candidate" "$version"
+}
+
 # Install Java and Maven using SDKMAN
 echo "Installing Java and Maven using SDKMAN..."
-while ! sdk install java "$JAVA_17" && ! sdk install java "$JAVA_21"; do
-  echo "Failed to install Java. Retrying..."
-  sleep 3
-done
-
-while ! sdk install maven "$MAVEN_3"; do
-  echo "Failed to install Maven. Retrying..."
+while ! { sdk_install java "$JAVA_17" && sdk_install java "$JAVA_21" && sdk_install maven "$MAVEN_3"; }; do
+  echo "Failed to install Java and Maven. Retrying..."
   sleep 3
 done
 
@@ -148,10 +162,6 @@ done
   echo "KREW_ROOT=\"$KREW_ROOT\""
 } >> /etc/environment
 
-# Fix Ubuntu 22.04 libssl incompatibility with Azure DevOps agent .NET version
-echo "Fixing Ubuntu 22.04 libssl incompatibility with Azure DevOps agent .NET version..."
-wget http://security.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2_amd64.deb &&  dpkg -i libssl1.1_1.1.1f-1ubuntu2_amd64.deb && rm libssl1.1_1.1.1f-1ubuntu2_amd64.deb
-sed -i 's/openssl_conf = openssl_init/#openssl_conf = openssl_init/g' /etc/ssl/openssl.cnf
 apt-get clean
 
 #### Display more versions ####

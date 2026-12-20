@@ -1,24 +1,35 @@
 #!/bin/bash
-set -e
+# 镜像构建主脚本：流水线会把 custom_packages.sh 与 ado_agent_packages.sh 追加到本文件末尾一起执行。
+set -euo pipefail
 
 UBUNTU_CODENAME=$(lsb_release -cs)
 
-# Add Azure ubuntu repositories
-echo "Adding Azure ubuntu repositories..."
+# Ubuntu 软件源镜像，默认用 Azure 的镜像；换镜像时覆盖 APT_MIRROR。
+APT_MIRROR="${APT_MIRROR:-https://azure.archive.ubuntu.com/ubuntu}"
+
+echo "Adding Ubuntu repositories from ${APT_MIRROR}..."
 tee /etc/apt/sources.list <<EOF
-deb http://azure.archive.ubuntu.com/ubuntu ${UBUNTU_CODENAME} main restricted universe multiverse
-deb http://azure.archive.ubuntu.com/ubuntu ${UBUNTU_CODENAME}-updates main restricted universe multiverse
-deb http://azure.archive.ubuntu.com/ubuntu ${UBUNTU_CODENAME}-backports main restricted universe multiverse
-deb http://azure.archive.ubuntu.com/ubuntu ${UBUNTU_CODENAME}-security main restricted universe multiverse
+deb ${APT_MIRROR} ${UBUNTU_CODENAME} main restricted universe multiverse
+deb ${APT_MIRROR} ${UBUNTU_CODENAME}-updates main restricted universe multiverse
+deb ${APT_MIRROR} ${UBUNTU_CODENAME}-backports main restricted universe multiverse
+deb ${APT_MIRROR} ${UBUNTU_CODENAME}-security main restricted universe multiverse
 EOF
 
-# Add Docker repositories and key
-echo "Adding Azure Docker repo key and repositories..."
-curl -fsSL https://mirror.azure.cn/docker-ce/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+mkdir -p /etc/apt/keyrings
 
-tee /etc/apt/sources.list.d/docker.list <<EOF
-deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://mirror.azure.cn/docker-ce/linux/ubuntu ${UBUNTU_CODENAME} stable
-EOF
+# Add Microsoft repositories and key
+echo "Adding Microsoft repositories..."
+while true; do
+    if curl -fsSL --retry 5 --retry-delay 5 https://packages.microsoft.com/keys/microsoft.asc |
+        gpg --dearmor --yes -o /etc/apt/keyrings/microsoft.gpg; then
+        break
+    fi
+    echo "Failed to download Microsoft key, retrying..."
+    sleep 3
+done
+
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/azure-cli/ ${UBUNTU_CODENAME} main" | tee /etc/apt/sources.list.d/azure-cli.list
+echo "deb [arch=amd64,armhf,arm64 signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/ubuntu/$(lsb_release -rs)/prod ${UBUNTU_CODENAME} main" | tee /etc/apt/sources.list.d/microsoft-prod.list
 
 # Add azk8s docker mirror
 echo "Adding azk8s Docker mirror..."
@@ -32,28 +43,12 @@ tee /etc/docker/daemon.json <<EOF
 }
 EOF
 
-# Add Microsoft repositories and key
-echo "Adding Microsoft repositories..."
-while true; do
-    if curl --retry 5 --retry-delay 5 https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /etc/apt/trusted.gpg.d/microsoft-archive.gpg; then
-        break
-    fi
-    echo "Failed to download Microsoft key, retrying..."
-    sleep 3
-done
-
-echo "deb [arch=amd64] https://packages.microsoft.com/repos/azure-cli/ $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/azure-cli.list
-echo "deb [arch=amd64,armhf,arm64] https://packages.microsoft.com/ubuntu/$(lsb_release -rs)/prod $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/microsoft.list
-
 # Update and Upgrade
 echo "Updating OS..."
 while ! apt-get update && apt-get upgrade -y; do
   echo "Failed to update and upgrade OS. Retrying..."
   sleep 3
 done
-
-# echo "Installing Docker..."
-# apt-get install -y docker.io
 
 # Installing softwares
 echo "Installing common packages..."

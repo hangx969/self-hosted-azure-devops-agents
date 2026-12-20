@@ -1,0 +1,2 @@
+# 脚本和配置会在 Linux 上执行，统一用 LF 检出，避免 Windows agent 检出成 CRLF
+* text=auto eol=lf

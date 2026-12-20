@@ -1,4 +1,4 @@
-output "output-subnet-vmss" {
-    value = azurerm_subnet.subnet-vmss
-    description = "The subnet object for the VMSS"
+output "subnet_id" {
+  value       = azurerm_subnet.subnet-vmss.id
+  description = "子网资源 ID"
 }

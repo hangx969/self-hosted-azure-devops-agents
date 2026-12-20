@@ -3,23 +3,26 @@
     {
       "type": "azure-arm",
       "cloud_environment_name": "AzureChinaCloud",
-      "tenant_id": "12345678-1234-1234-1234-123456789012",
+      "tenant_id": "{{user `tenant_id`}}",
+      "subscription_id": "{{user `subscription_id`}}",
       "client_id": "{{user `client_id`}}",
       "client_secret": "{{user `client_secret`}}",
-      "managed_image_name": "ubuntu2204",
-      "managed_image_resource_group_name": "rg-shared-image-gallery-chinanorth3",
+      "managed_image_name": "{{user `managed_image_name`}}",
+      "managed_image_resource_group_name": "{{user `gallery_resource_group_name`}}",
       "image_publisher": "Canonical",
       "image_offer": "0001-com-ubuntu-server-jammy",
-      "image_sku": "22_04-lts",
-      "vm_size": "Standard_DS2_v2",
+      "image_sku": "22_04-lts-gen2",
+      "vm_size": "{{user `vm_size`}}",
       "os_type": "Linux",
-      "subscription_id": "12345678-1234-123456789012",
-      "build_resource_group_name": "rg-custom-image-build-chinanorth3",
-      "private_virtual_network_with_public_ip": "false",
-      "async_resourcegroup_delete": "true",
-      "virtual_network_resource_group_name": "rg-network-chinanorth3",
-      "virtual_network_name": "vnet-chinanorth3",
-      "virtual_network_subnet_name": "snet-image-build",
+      "build_resource_group_name": "{{user `build_resource_group_name`}}",
+      "private_virtual_network_with_public_ip": false,
+      "async_resourcegroup_delete": true,
+      "virtual_network_resource_group_name": "{{user `vnet_resource_group_name`}}",
+      "virtual_network_name": "{{user `vnet_name`}}",
+      "virtual_network_subnet_name": "{{user `subnet_name`}}",
+      "security_type": "TrustedLaunch",
+      "secure_boot_enabled": true,
+      "vtpm_enabled": true,
       "communicator": "ssh",
       "ssh_timeout": "10m",
       "ssh_username": "ubuntu",
@@ -27,13 +30,13 @@
       "ssh_private_key_file": "{{user `ssh_private_key_file`}}",
       "shared_image_gallery_destination": {
         "storage_account_type": "Standard_LRS",
-        "subscription": "12345678-1234-1234-1234-123456789012",
-        "resource_group": "rg-shared-image-gallery-chinanorth3",
-        "gallery_name": "shared_image_gallery_cn3",
-        "image_name": "Ubuntu_2204_custom_ADOagent_gen1",
+        "subscription": "{{user `subscription_id`}}",
+        "resource_group": "{{user `gallery_resource_group_name`}}",
+        "gallery_name": "{{user `gallery_name`}}",
+        "image_name": "{{user `image_definition_name`}}",
         "image_version": "{{user `image_version`}}",
         "replication_regions": [
-          "chinanorth3"
+          "{{user `location`}}"
         ]
       }
     }
@@ -43,14 +46,30 @@
     {
       "type": "shell",
       "execute_command": "chmod +x {{ .Path }}; {{ .Vars }} sudo -E bash '{{ .Path }}'",
-      "script": "packer/scripts/default-packages.sh"
+      "script": "packer/scripts/default-packages.sh",
+      "environment_vars": [
+        "AGENT_VERSION={{user `agent_version`}}"
+      ]
     }
   ],
 
   "variables": {
-    "ssh_private_key_file": "",
-    "image_version": "",
+    "tenant_id": "",
+    "subscription_id": "",
     "client_id": "",
-    "client_secret": ""
+    "client_secret": "",
+    "managed_image_name": "",
+    "gallery_name": "",
+    "gallery_resource_group_name": "",
+    "image_definition_name": "",
+    "image_version": "",
+    "build_resource_group_name": "",
+    "vnet_resource_group_name": "",
+    "vnet_name": "",
+    "subnet_name": "",
+    "location": "",
+    "vm_size": "",
+    "ssh_private_key_file": "",
+    "agent_version": ""
   }
 }
