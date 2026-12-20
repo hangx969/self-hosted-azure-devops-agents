@@ -43,7 +43,7 @@
     {
       "type": "shell",
       "execute_command": "chmod +x {{ .Path }}; {{ .Vars }} sudo -E bash '{{ .Path }}'",
-      "script": "scripts/default_packages.sh"
+      "script": "packer/scripts/default-packages.sh"
     }
   ],
 

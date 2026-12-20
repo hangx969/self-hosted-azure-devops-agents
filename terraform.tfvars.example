@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored.
+
+tenant_id       = "00000000-0000-0000-0000-000000000000"
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "chinanorth3"
+
+default_tags = {
+  "created-by"  = "terraform"
+  "devops-repo" = "self-hosted-azure-devops-agents"
+}
+
+# Principals (users or service principals) that receive Key Vault Administrator
+# and Storage Blob Data Owner on the agents resources.
+admin_principal_ids = []
+
+# Storage account names live in a globally unique namespace, so pick your own.
+kv_name        = "kv-agents"
+sa_name        = "saagents"
+container_name = "devops-tools"

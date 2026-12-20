@@ -37,16 +37,16 @@ stages:
 
                 # Append custom packages to main script
                 echo "Merge custom packages to the main script"
-                cat scripts/custom_packages.sh >> scripts/default-packages.sh
+                cat packer/scripts/custom_packages.sh >> packer/scripts/default-packages.sh
                 echo "custom packages scripts Merged"
 
                 # Append ADO agent packages to main script
                 echo "Merge ADO agent packages to the main script"
-                cat scripts/ado_agent_packages.sh >> scripts/default-packages.sh
+                cat packer/scripts/ado_agent_packages.sh >> packer/scripts/default-packages.sh
                 echo "ADO agent packages scripts Merged"
 
                 # Append deprovisioning VM command to main script to make it generic
-                echo '/usr/sbin/waagent -force -deprovision+user && export HISTSIZE=0 && sync' >> scripts/default-packages.sh
+                echo '/usr/sbin/waagent -force -deprovision+user && export HISTSIZE=0 && sync' >> packer/scripts/default-packages.sh
               displayName: 'Merge custom scripts'
 
             - task: AzureCLI@2
@@ -105,7 +105,7 @@ stages:
               displayName: "Packer Build $(MANAGED_IMAGE_NAME)"
               inputs:
                 templateType: 'custom'
-                customTemplateLocation: 'scripts/ado-image-ubuntu.json'
+                customTemplateLocation: 'packer/ado-image-ubuntu.json'
                 customTemplateParameters: |
                   {
                     "ssh_private_key_file": "$(SSH_PRIVATE_KEY_PATH)",

@@ -30,7 +30,7 @@ stages:
               scriptLocation: inlineScript
               inlineScript: |
                 set -e
-                export HELM_CHART_DIR=$(System.DefaultWorkingDirectory)/auto-scaler/helm-chart
+                export HELM_CHART_DIR=$(System.DefaultWorkingDirectory)/autoscaler/helm-chart
                 helm lint $HELM_CHART_DIR \
                   --values $HELM_CHART_DIR/values.yaml
 
@@ -69,10 +69,10 @@ stages:
               inlineScript: |
 
                 set -e
-                export HELM_CHART_DIR=$(System.DefaultWorkingDirectory)/auto-scaler/helm-chart
+                export HELM_CHART_DIR=$(System.DefaultWorkingDirectory)/autoscaler/helm-chart
 
                 # Check if namespace exists before applying the YAML
-                kubectl get namespace devops-agent-management >/dev/null 2>&1 || kubectl apply -f $(System.DefaultWorkingDirectory)/auto-scaler/scripts/namespace-devops.yaml
+                kubectl get namespace devops-agent-management >/dev/null 2>&1 || kubectl apply -f $(System.DefaultWorkingDirectory)/autoscaler/scripts/namespace-devops.yaml
 
                 # deploy helm chart
                 helm upgrade -i autoscaler -n devops-agent-management \
