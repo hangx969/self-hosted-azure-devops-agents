@@ -128,60 +128,19 @@ self-hosted-azure-devops-agents/
 
 ## Image build pipeline
 
-```mermaid
-flowchart TD
-  A["Queue image-build-pipeline"] --> B["Generate a temporary SSH key"]
-  B --> C["Merge 3 install scripts + waagent deprovision"]
-  C --> D["Resolve the agent version and a free image version"]
-  D --> E["Packer build: temporary VM inside the VNet"]
-  E --> F["Publish to the Shared Image Gallery"]
-  F --> G["Delete the temporary SSH key"]
-  G --> H["Delete the temporary managed image"]
-  E -.->|failed| H
-```
+[image-build-pipeline.yml](pipelines/image-build-pipeline.yml) runs on demand. It generates a temporary SSH key, concatenates the three install scripts with the waagent deprovision step, resolves the agent version and a free image version, then lets [ado-image-ubuntu.json](packer/ado-image-ubuntu.json) build on a temporary VM inside the VNet and publish to the Shared Image Gallery. The temporary SSH key and the temporary managed image are deleted whether the build succeeds or fails.
 
 The image version is `major.minor.patch*100` taken from the agent version, incremented while that version already exists. When `AGENT_VERSION` is empty the pipeline resolves the latest release from GitHub; when it is set, that version is pinned.
 
 ## Instance boot and registration
 
-```mermaid
-sequenceDiagram
-  participant VM as VMSS instance
-  participant CI as cloud-init
-  participant EX as CustomScript extension
-  participant KV as Key Vault
-  participant ADO as Azure DevOps pool
+On boot, [cloud-init](modules/ado-agents/cloud-init/buildagents-cloud-init.yml) only starts docker. The VMSS CustomScript extension downloads [install.sh](modules/ado-agents/extension/install.sh) through the private endpoint and runs it under the user assigned identity: `az login --identity` reads the PAT from Key Vault, `config.sh --unattended` registers the agent into the pool, and `svc.sh install` / `start` brings the service up.
 
-  VM->>CI: boot
-  CI->>CI: systemctl start docker
-  VM->>EX: extension starts (user assigned identity)
-  EX->>EX: download install.sh through the private endpoint
-  EX->>KV: az login --identity --client-id
-  KV-->>EX: PAT
-  EX->>ADO: config.sh --unattended --pool pool_agents-dev
-  EX->>ADO: svc.sh install / start
-  ADO-->>VM: agent online
-```
-
-The toolchain is baked into the image and `systemctl enable docker` is already applied, so boot no longer runs apt; cloud-init only makes sure docker is up.
+The toolchain is baked into the image and `systemctl enable docker` is already applied, so boot no longer runs apt.
 
 ## Autoscaler
 
-```mermaid
-flowchart TD
-  A["Every 15 minutes"] --> B["Log in to AzureChina with workload identity"]
-  B --> C["Read the PAT from Key Vault"]
-  C --> D["List the agents in the pool"]
-  D --> E{"Decide per agent"}
-  E -->|offline| F["Delete agent + delete VMSS instance"]
-  E -->|online, has completed jobs, idle| F
-  E -->|anything else| G["Keep"]
-  F --> H["Count the remaining agents"]
-  G --> H
-  H --> I{"Below the expected count?"}
-  I -->|yes| J["az vmss scale to the expected count"]
-  I -->|no| K["Done"]
-```
+Every 15 minutes a CronJob on AKS runs [autoscaler-job-based.sh](autoscaler/helm-chart/scripts/autoscaler-job-based.sh). It signs in to AzureChina with workload identity, reads the PAT from Key Vault and lists the agents in the pool. It deletes offline agents, and online agents that have finished a job and are idle, together with their VMSS instances; fresh or busy agents stay. If fewer agents remain than expected, it scales the VMSS back up. The chart renders one CronJob per environment, dev and prod.
 
 The CronJob sets `concurrencyPolicy: Forbid`, so a new run never starts while the previous one is still going. Capacity is owned by the autoscaler; Terraform does not write it back thanks to `ignore_changes = [instances]`.
 
@@ -210,15 +169,6 @@ The CronJob sets `concurrencyPolicy: Forbid`, so a new run never starts while th
 The pipeline concatenates the three scripts into one before handing it to Packer. The apt mirror defaults to `azure.archive.ubuntu.com` and can be overridden with `APT_MIRROR`.
 
 </details>
-
-## Known limitations
-
-- The PAT can only be passed to `config.sh` through `--token`, so it is visible in the instance process list for the few seconds of registration. The script writes it to a 0600 temporary file first so it does not linger on the command line.
-- Microsoft publishes no checksums for the agent package, so the script only verifies that the key files exist after extraction.
-- The agent version is resolved from the GitHub API by default (unauthenticated, rate limited). Pin `AGENT_VERSION` when you need reproducible builds.
-- The autoscaler image uses a tag, not a digest.
-- `sabackendcn3` created by `modules/storage-account` is not the backend the pipelines actually use (`satfstateagents` is).
-- Reachability of the apt mirror from Azure China has not been verified.
 
 ## License
 

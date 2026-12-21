@@ -128,60 +128,19 @@ self-hosted-azure-devops-agents/
 
 ## 镜像构建流水线
 
-```mermaid
-flowchart TD
-  A["手动触发 image-build-pipeline"] --> B["生成临时 SSH key"]
-  B --> C["合并 3 个安装脚本 + waagent deprovision"]
-  C --> D["解析 agent 版本，算出未占用的镜像版本"]
-  D --> E["Packer build：VNet 内的临时 VM"]
-  E --> F["发布到 Shared Image Gallery"]
-  F --> G["删除临时 SSH key"]
-  G --> H["删除临时 managed image"]
-  E -.->|失败| H
-```
+手动触发 [image-build-pipeline.yml](pipelines/image-build-pipeline.yml)：生成临时 SSH key，把三个安装脚本和 waagent deprovision 拼成一份，解析 agent 版本和未占用的镜像版本，再由 [ado-image-ubuntu.json](packer/ado-image-ubuntu.json) 在 VNet 内的临时 VM 上构建并发布到 Shared Image Gallery。构建成功或失败都会删掉临时 SSH key 和临时 managed image。
 
 镜像版本取 agent 版本的 `major.minor.patch*100`，已存在就往后加 1。`AGENT_VERSION` 留空时流水线去 GitHub 解析最新版本，填了值就固定用它。
 
 ## 实例启动与注册
 
-```mermaid
-sequenceDiagram
-  participant VM as VMSS 实例
-  participant CI as cloud-init
-  participant EX as CustomScript 扩展
-  participant KV as Key Vault
-  participant ADO as Azure DevOps pool
+实例开机后，[cloud-init](modules/ado-agents/cloud-init/buildagents-cloud-init.yml) 只负责启动 docker。VMSS 的 CustomScript 扩展经私有终结点下载 [install.sh](modules/ado-agents/extension/install.sh)，用用户分配标识运行它：`az login --identity` 从 Key Vault 取 PAT，`config.sh --unattended` 把 agent 注册进 pool，再 `svc.sh install` / `start` 拉起服务。
 
-  VM->>CI: 开机
-  CI->>CI: systemctl start docker
-  VM->>EX: 扩展启动（用户分配标识）
-  EX->>EX: 经私有终结点下载 install.sh
-  EX->>KV: az login --identity --client-id
-  KV-->>EX: PAT
-  EX->>ADO: config.sh --unattended --pool pool_agents-dev
-  EX->>ADO: svc.sh install / start
-  ADO-->>VM: agent 上线
-```
-
-镜像里已经装好工具链并 `systemctl enable docker`，所以开机不再跑 apt，cloud-init 只确保 docker 起来。
+镜像里已经装好工具链并 `systemctl enable docker`，所以开机不再跑 apt。
 
 ## autoscaler
 
-```mermaid
-flowchart TD
-  A["每 15 分钟"] --> B["workload identity 登录 AzureChina"]
-  B --> C["从 Key Vault 取 PAT"]
-  C --> D["列出 pool 里的 agent"]
-  D --> E{"逐个判断"}
-  E -->|offline| F["删 agent + 删 VMSS 实例"]
-  E -->|在线、有已完成任务、空闲| F
-  E -->|其他| G["保留"]
-  F --> H["统计剩余 agent 数"]
-  G --> H
-  H --> I{"少于预期?"}
-  I -->|是| J["az vmss scale 到预期值"]
-  I -->|否| K["结束"]
-```
+AKS 上的 CronJob 每 15 分钟跑一次 [autoscaler-job-based.sh](autoscaler/helm-chart/scripts/autoscaler-job-based.sh)：用 workload identity 登录 AzureChina，从 Key Vault 取 PAT，列出 pool 里的 agent。离线的直接删；在线、跑过任务且当前空闲的也删，agent 和对应的 VMSS 实例一起删掉；刚注册或正在跑任务的保留。剩下数量少于预期，就把 VMSS 扩回预期容量。dev 和 prod 各一个 CronJob，都由 [helm-chart](autoscaler/helm-chart/) 渲染。
 
 CronJob 设了 `concurrencyPolicy: Forbid`，一轮没跑完不会起下一轮。VMSS 的容量由 autoscaler 接管，Terraform 侧用 `ignore_changes = [instances]` 不再回写。
 
@@ -210,15 +169,6 @@ CronJob 设了 `concurrencyPolicy: Forbid`，一轮没跑完不会起下一轮�
 三个脚本由流水线按顺序拼成一个再交给 Packer 执行。apt 源默认 `azure.archive.ubuntu.com`，可以用 `APT_MIRROR` 覆盖。
 
 </details>
-
-## 已知限制
-
-- PAT 只能通过 `--token` 传给 `config.sh`，注册那几秒会出现在实例的进程列表里。脚本先把 PAT 写进 0600 的临时文件再展开，避免长期留在命令行。
-- 微软没有发布 agent 包的校验和，脚本只检查解包后的关键文件是否齐全。
-- agent 版本默认从 GitHub API 解析（未认证，有限流），需要稳定复现时用 `AGENT_VERSION` 钉版本。
-- autoscaler 的镜像用的是 tag，没有钉 digest。
-- `modules/storage-account` 创建的 `sabackendcn3` 不是流水线实际用的 backend（实际用的是 `satfstateagents`）。
-- apt 源在中国区的可达性没有验证过。
 
 ## License
 
