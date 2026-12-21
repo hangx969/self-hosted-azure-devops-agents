@@ -1,5 +1,5 @@
 # ----------------------------------------------------------------------------
-# 必填：身份、订阅、授权主体
+# Required: identity, subscription, principals
 # ----------------------------------------------------------------------------
 
 variable "tenant_id" {
@@ -14,31 +14,31 @@ variable "subscription_id" {
 
 variable "admin_principal_ids" {
   type        = list(string)
-  description = "被授予 Key Vault Administrator 与 Storage Blob Data Owner 的主体 object id（管理员账号或 SPN）"
+  description = "Object ids of the principals granted Key Vault Administrator and Storage Blob Data Owner (admin accounts or SPNs)"
 }
 
 # ----------------------------------------------------------------------------
-# 通用
+# General
 # ----------------------------------------------------------------------------
 
 variable "location" {
   type        = string
-  description = "所有资源所在的 Azure 区域"
+  description = "Azure region for all resources"
   default     = "chinanorth3"
 }
 
 variable "default_tags" {
   type        = map(string)
-  description = "打在所有支持 tag 的资源上的默认标签"
+  description = "Default tags applied to every resource that supports tags"
   default     = {}
 }
 
 # ----------------------------------------------------------------------------
-# 共享镜像库与镜像构建
+# Shared Image Gallery and image build
 # ----------------------------------------------------------------------------
 
 variable "image_gallery" {
-  description = "Shared Image Gallery、镜像定义与 Packer 构建环境；镜像版本由 image-build 流水线发布到同一个定义下"
+  description = "Shared Image Gallery, image definition and Packer build environment; the image-build pipeline publishes image versions under the same definition"
   type = object({
     name                      = string
     resource_group_name       = string
@@ -56,14 +56,15 @@ variable "image_gallery" {
 }
 
 # ----------------------------------------------------------------------------
-# 网络
+# Network
 # ----------------------------------------------------------------------------
 
 variable "network" {
   description = <<-EOT
-    已有的 VNet、四个子网的地址规划与允许 SSH 进入 agent 子网的来源网段。
-    四段前缀必须落在 VNet 地址空间内且互不重叠；image_build 的 name 会作为 Packer 的
-    virtual_network_subnet_name 传给镜像构建流水线。ssh_source_cidrs 传空列表则不创建 SSH 规则。
+    The existing VNet, the address plan for the four subnets, and the source ranges allowed to
+    SSH into the agent subnets. The four prefixes must sit inside the VNet address space without
+    overlapping; the image_build name is passed to the image-build pipeline as Packer's
+    virtual_network_subnet_name. An empty ssh_source_cidrs list creates no SSH rule.
   EOT
 
   type = object({
@@ -96,7 +97,7 @@ variable "network" {
       for key in ["agents_dev", "agents_prod", "pe", "image_build"] :
       contains(keys(var.network.subnets), key)
     ])
-    error_message = "network.subnets 必须包含 agents_dev、agents_prod、pe、image_build 四个键。"
+    error_message = "network.subnets must contain the keys agents_dev, agents_prod, pe and image_build."
   }
 
   validation {
@@ -104,26 +105,27 @@ variable "network" {
       for subnet in values(var.network.subnets) :
       length(subnet.address_prefixes) == 1 && can(cidrhost(subnet.address_prefixes[0], 0))
     ])
-    error_message = "每个子网恰好一个地址前缀，且必须是合法 CIDR。"
+    error_message = "Each subnet has exactly one address prefix, and it must be a valid CIDR."
   }
 
   validation {
     condition     = alltrue([for cidr in var.network.ssh_source_cidrs : can(cidrhost(cidr, 0))])
-    error_message = "network.ssh_source_cidrs 的每一项都必须是合法 CIDR。"
+    error_message = "Every entry in network.ssh_source_cidrs must be a valid CIDR."
   }
 }
 
 # ----------------------------------------------------------------------------
-# agent 节点池（VMSS）
+# Agent node pools (VMSS)
 # ----------------------------------------------------------------------------
 
 variable "agent_pools" {
   description = <<-EOT
-    dev 与 prod 两个 agent 节点池。实例规格、管理账号、初始实例数与 SSH 公钥两边共用，
-    每个环境各自给出资源组、VMSS 与 ADO agent pool 的名称前缀，模块会在后面接上 -<environment>：
-    实际资源组为 <resource_group_name>-<environment>，VMSS 为 <name>-<environment>，
-    pool 为 <pool_name>-<environment>。instance_count 运行后由 autoscaler 接管，Terraform 不再回写
-    （见 modules/ado-agents/main.tf 的 lifecycle）。
+    The dev and prod agent node pools. Both share the instance size, admin account, initial
+    instance count and SSH public key; each environment gives its own resource group, VMSS and
+    ADO agent pool name prefix, and the module appends -<environment> to them: the resource
+    group becomes <resource_group_name>-<environment>, the VMSS <name>-<environment> and the
+    pool <pool_name>-<environment>. After the first run the autoscaler owns instance_count and
+    Terraform no longer writes it back (see the lifecycle block in modules/ado-agents/main.tf).
   EOT
 
   type = object({
@@ -155,18 +157,19 @@ variable "agent_pools" {
 
   validation {
     condition     = var.agent_pools.instance_count >= 0
-    error_message = "agent_pools.instance_count 不能为负。"
+    error_message = "agent_pools.instance_count cannot be negative."
   }
 }
 
 # ----------------------------------------------------------------------------
-# agent 运行依赖：ADO 组织、Key Vault（PAT）、install.sh 存储
+# Agent runtime dependencies: ADO organization, Key Vault (PAT), install.sh storage
 # ----------------------------------------------------------------------------
 
 variable "agent_runtime" {
   description = <<-EOT
-    实例启动时注册 agent 需要的 Azure DevOps 组织 URL，以及它依赖的 Key Vault 与存储账号。
-    Key Vault 存放 ADO PAT，存储账号存放 install.sh；两者名称都在全局命名空间里唯一。
+    The Azure DevOps organization URL an instance needs to register its agent, plus the Key Vault
+    and storage account it depends on. The Key Vault holds the ADO PAT and the storage account
+    holds install.sh; both names are unique in the global namespace.
   EOT
 
   type = object({
@@ -184,16 +187,16 @@ variable "agent_runtime" {
 
   validation {
     condition     = can(regex("^https://dev\\.azure\\.com/[^/]+/?$", var.agent_runtime.organization_url))
-    error_message = "agent_runtime.organization_url 形如 https://dev.azure.com/myorg。"
+    error_message = "agent_runtime.organization_url looks like https://dev.azure.com/myorg."
   }
 }
 
 # ----------------------------------------------------------------------------
-# 预留的 state 存储
+# Reserved state storage
 # ----------------------------------------------------------------------------
 
 variable "state_storage" {
-  description = "预留的 state 存储账号名称（全局唯一命名空间）；流水线当前用的 backend 是已存在的存储账号，不由本仓库创建"
+  description = "Name of the reserved state storage account (unique in the global namespace); the backend the pipelines use today is an existing storage account that this repository does not create"
   type = object({
     account_name = string
   })

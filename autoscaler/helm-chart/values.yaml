@@ -1,27 +1,27 @@
-# CronJob 部署的 namespace
+# Namespace the CronJobs are deployed to
 namespace: "devops-agent-management"
 
-# 绑定了 workload identity 的 service account
+# Service account bound to workload identity
 serviceAccountName: "sa-devops-agent-management"
 
-# service account 绑定的 Entra ID 应用
+# Entra ID application the service account is bound to
 workloadIdentity:
   tenantId: "00000000-0000-0000-0000-000000000000"
   clientId: "00000000-0000-0000-0000-000000000000"
 
-# Azure DevOps 组织，末尾不带斜杠
+# Azure DevOps organization, without a trailing slash
 orgUrl: "https://dev.azure.com/myorg"
 
-# 存放 ADO PAT 的 Key Vault
+# Key Vault that holds the ADO PAT
 keyVault:
   name: "kv-agents"
   secretName: "agents-secret"
 
-# 每个环境一个 CronJob；VMSS、资源组与 agent pool 的名字和 Terraform 保持一致
+# One CronJob per environment; the VMSS, resource group and agent pool names match Terraform
 environments:
   dev:
     schedule: "*/15 * * * *"
-    # tag 可变，需要严格复现时换成 digest
+    # The tag is mutable; use a digest when the exact image matters
     image: crself-hosted-agents.azurecr.cn/mcr.microsoft.com/azure-cli-gawk:2.71.0-cbl-mariner2.0
     poolName: "pool_agents-dev"
     expectedAgentCount: 4

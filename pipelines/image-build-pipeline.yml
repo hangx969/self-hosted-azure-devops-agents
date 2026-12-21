@@ -21,17 +21,17 @@ variables:
   SIG_NAME: "shared_image_gallery_cn3"
   IMAGE_DEFINITION: "Ubuntu_2204_ADOagent_gen2"
 
-# 镜像构建用的临时资源组与子网，由 Terraform 创建（见 variables.tf）
+# Temporary resource group and subnet for the image build, created by Terraform (see variables.tf)
   BUILD_RG: "rg-image-build-chinanorth3"
   VNET_RG: "rg-agents"
   VNET_NAME: "vnet-agents"
   BUILD_SUBNET: "snet-image-build"
 
-# 留空则解析 GitHub 上最新的 agent 版本；填版本号可以复现同一份镜像
+# Leave empty to resolve the latest agent version on GitHub; set a version to rebuild the same image
   AGENT_VERSION: ""
 
-# Packer 用独立 SPN 认证。PACKER_CLIENT_ID / PACKER_CLIENT_SECRET 需要在 ADO 里
-# 建成 secret 变量，流水线不再每次 reset SPN 密码。
+# Packer authenticates with its own SPN. PACKER_CLIENT_ID / PACKER_CLIENT_SECRET have to be
+# secret variables in ADO; the pipeline no longer resets the SPN password on every run.
 
 stages:
   - template: "./templates/packer-build-ado-image.yml"

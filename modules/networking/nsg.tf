@@ -5,7 +5,7 @@ resource "azurerm_network_security_group" "nsg_subnet" {
   tags                = var.default_tags
 }
 
-# 只保留 SSH 入站一条规则；子网内部互通由 NSG 默认的 AllowVnetInBound 覆盖，无需显式放行。
+# Only one inbound rule, for SSH; traffic inside the subnet is covered by the NSG's default AllowVnetInBound, so it needs no explicit rule.
 resource "azurerm_network_security_rule" "allow_ssh" {
   count = length(var.ssh_source_cidrs) > 0 ? 1 : 0
 

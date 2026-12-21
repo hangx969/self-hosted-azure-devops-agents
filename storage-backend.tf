@@ -1,5 +1,6 @@
-# 预留的 state 存储账号。流水线当前使用的 backend（satfstateagents）是已存在的
-# 存储账号，不由本模块创建；本模块创建的是给后续把 state 迁到自管存储用的目标账号。
+# Reserved state storage account. The backend the pipelines use today (satfstateagents)
+# already exists and is not created here; this module creates the target account for
+# moving the state to self-managed storage later.
 module "storage_backend" {
   source                     = "./modules/storage-account"
   name                       = var.state_storage.account_name

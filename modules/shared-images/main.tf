@@ -4,7 +4,7 @@ resource "azurerm_resource_group" "build_rg" {
   tags     = var.default_tags
 }
 
-# 镜像定义：Gen2 + Trusted Launch。Gen1 与 Gen2 不能共用同一个定义，所以定义名带 gen2 后缀。
+# Image definition: Gen2 + Trusted Launch. Gen1 and Gen2 cannot share a definition, hence the gen2 suffix in the name.
 resource "azurerm_shared_image" "shared_image_dif" {
   name                                = var.image_definition_name
   os_type                             = "Linux"

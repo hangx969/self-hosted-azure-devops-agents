@@ -1,10 +1,10 @@
-# Terraform 自动加载 *.auto.tfvars，本文件随仓库提交。
-# 其余变量都有默认值，见 variables.tf。
+# Terraform loads *.auto.tfvars automatically; this file is committed with the repository.
+# Every other variable has a default, see variables.tf.
 
 tenant_id       = "00000000-0000-0000-0000-000000000000"
 subscription_id = "00000000-0000-0000-0000-000000000000"
 
-# 被授予 Key Vault Administrator 与 Storage Blob Data Owner 的主体 object id（管理员账号或 SPN）
+# Object ids of the principals granted Key Vault Administrator and Storage Blob Data Owner (admin accounts or SPNs)
 admin_principal_ids = []
 
 default_tags = {
@@ -12,11 +12,11 @@ default_tags = {
   "devops-repo" = "self-hosted-azure-devops-agents"
 }
 
-# Azure DevOps 组织 URL，实例启动时用它注册 agent
+# Azure DevOps organization URL; instances register their agent with it on boot
 agent_runtime = {
   organization_url = "https://dev.azure.com/myorg"
 
-  # 存放 ADO PAT 的 Key Vault 与存放 install.sh 的存储账号，名称在全局命名空间里唯一
+  # Key Vault that holds the ADO PAT and storage account that holds install.sh; both names are unique in the global namespace
   key_vault = {
     name = "kv-agents"
   }
@@ -25,7 +25,7 @@ agent_runtime = {
   }
 }
 
-# 需要覆盖默认值时取消注释。
+# Uncomment to override the defaults.
 #
 # image_gallery = {
 #   name                      = "shared_image_gallery_cn3"
@@ -49,8 +49,8 @@ agent_runtime = {
 #   ssh_source_cidrs = ["10.0.0.0/8"]
 # }
 #
-# 注入 VMSS 的 SSH 公钥（OpenSSH 格式）；留空则不注入，实例没有 SSH 登录路径。
-# environments 是必填项，覆盖时必须一起给出。
+# SSH public key injected into the VMSS (OpenSSH format); leave it out and nothing is injected, so instances have no SSH login path.
+# environments is required, so an override has to provide it.
 # agent_pools = {
 #   admin_ssh_public_key = "ssh-ed25519 AAAA..."
 #   environments = {

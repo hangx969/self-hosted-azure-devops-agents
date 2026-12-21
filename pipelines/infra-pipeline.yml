@@ -5,7 +5,7 @@ variables:
   TF_VERSION: '1.11.3'
 
   SERVICE_CONNECTION: "lz-cn-spn-agents"
-  # 首次 apply 时 VMSS agent 还不存在，排队时把 AGENT_POOL 换成一个已存在的池
+  # The VMSS agents do not exist yet on the first apply; queue with AGENT_POOL set to a pool that already exists
   AGENT_POOL: "pool-agents"
   ENVIRONMENT: "lz-cn-agents"
 

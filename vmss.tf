@@ -1,4 +1,4 @@
-# 两个环境各一个 VMSS，实例启动后把自己注册进 <pool_name>-<environment>
+# One VMSS per environment; each instance registers itself into <pool_name>-<environment> on boot
 module "vmss_dev" {
   source = "./modules/ado-agents"
 

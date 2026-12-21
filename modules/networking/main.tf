@@ -1,4 +1,4 @@
-# 引用已有的 VNet，不创建
+# References the existing VNet; it is not created here
 data "azurerm_virtual_network" "vnet_vmss" {
   resource_group_name = var.vnet.resource_group_name
   name                = var.vnet.virtual_network_name

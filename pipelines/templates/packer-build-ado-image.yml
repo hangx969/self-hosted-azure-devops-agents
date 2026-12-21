@@ -36,7 +36,7 @@ stages:
 
               set -euo pipefail
 
-              # Packer 只执行 default-packages.sh，其余脚本和 deprovision 命令追加到它末尾
+              # Packer only runs default-packages.sh, so the other scripts and the deprovision command are appended to it
               cat packer/scripts/custom_packages.sh >> packer/scripts/default-packages.sh
               cat packer/scripts/ado_agent_packages.sh >> packer/scripts/default-packages.sh
               echo '/usr/sbin/waagent -force -deprovision+user && export HISTSIZE=0 && sync' >> packer/scripts/default-packages.sh
@@ -65,7 +65,7 @@ stages:
                     | python3 -c "import sys, json; print(json.load(sys.stdin)['tag_name'].lstrip('v'))")
                 fi
 
-                # 镜像版本沿用 agent 版本，patch 段乘 100 给同一个 agent 版本的重 build 留余量
+                # The image version follows the agent version; the patch part is multiplied by 100 to leave room for rebuilds of the same agent version
                 IFS=. read -r major minor patch <<<"$agent_version"
                 patch="${patch:-0}"
                 image_version="$major.$minor.$((patch * 100))"

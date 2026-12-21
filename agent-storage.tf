@@ -1,4 +1,4 @@
-# 存放 install.sh 的存储账号：VMSS 实例通过私有终结点 + 用户分配标识下载它
+# Storage account that holds install.sh; VMSS instances download it through the private endpoint with their user assigned identity
 resource "azurerm_storage_account" "sa_vmss" {
   name                              = var.agent_runtime.storage.name
   location                          = var.location

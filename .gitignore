@@ -14,7 +14,7 @@ tfplan
 tfplan.*
 *.pkrvars.hcl
 
-# 只提交 terraform.auto.tfvars；其他本地覆盖文件忽略
+# Only terraform.auto.tfvars is committed; other local override files are ignored
 *.tfvars
 !terraform.auto.tfvars
 

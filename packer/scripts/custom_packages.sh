@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 追加到 default-packages.sh 末尾执行：安装流水线需要的工具链。
+# Appended to default-packages.sh and run after it: installs the toolchain the pipelines need.
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
@@ -59,7 +59,7 @@ while ! apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-p
   echo "Failed to install Docker. Retrying..."
   sleep 3
 done
-# 实例开机时不再做 apt 操作，docker 的开机自启在这里固化进镜像
+# Boot no longer runs apt, so docker's autostart is baked into the image here
 systemctl enable docker
 
 # Install kubectl
@@ -136,7 +136,7 @@ if [ -z "$JAVA_17" ] || [ -z "$JAVA_21" ] || [ -z "$MAVEN_3" ]; then
   exit 1
 fi
 
-# sdk install 对已安装的版本会返回失败，重试循环里要把它当成成功
+# sdk install fails for a version that is already installed; the retry loop has to treat that as success
 sdk_install() {
   local candidate="$1" version="$2"
   if [ -d "${SDKMAN_DIR}/candidates/${candidate}/${version}" ]; then

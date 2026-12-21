@@ -1,4 +1,4 @@
-# 存放 ADO PAT 的 Key Vault：关掉公网访问与 access key，只能在 VNet 内用 RBAC 写 secret
+# Key Vault that holds the ADO PAT: public access and access keys are off, so secrets can only be written from inside the VNet with RBAC
 resource "azurerm_key_vault" "kv_vmss" {
   name                          = var.agent_runtime.key_vault.name
   location                      = var.location

@@ -1,27 +1,27 @@
 variable "gallery_name" {
   type        = string
-  description = "Shared Image Gallery 名称"
+  description = "Shared Image Gallery name"
 }
 
 variable "gallery_rg_name" {
   type        = string
-  description = "Shared Image Gallery 所在资源组名称"
+  description = "Resource group of the Shared Image Gallery"
 }
 
 variable "location" {
   type        = string
-  description = "资源所在区域"
+  description = "Region for the resources"
   default     = "chinanorth3"
 }
 
 variable "description" {
   type        = string
-  description = "Shared Image Gallery 描述"
+  description = "Shared Image Gallery description"
   default     = "Shared Image Gallery for devops agent pool images"
 }
 
 variable "default_tags" {
   type        = map(string)
-  description = "默认标签"
+  description = "Default tags"
   default     = {}
 }

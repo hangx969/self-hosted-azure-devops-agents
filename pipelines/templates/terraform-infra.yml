@@ -64,7 +64,7 @@ stages:
   - stage: ${{ parameters.pipelineName }}_Apply
     displayName: "${{ parameters.pipelineName }} Apply"
     dependsOn: ${{ parameters.pipelineName }}_Plan
-    # apply 只在 main 分支排队时执行，避免从功能分支直接改环境
+    # Apply runs only when queued from main, so a feature branch cannot change the environment
     condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: Apply

@@ -61,7 +61,7 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss" {
     storage_account_uri = null
   }
 
-  # 实例数由 autoscaler 伸缩，Terraform 不回写，避免 apply 与 autoscaler 互相覆盖
+  # The autoscaler scales the instance count; Terraform does not write it back, so apply and the autoscaler cannot overwrite each other
   lifecycle {
     ignore_changes = [instances]
   }

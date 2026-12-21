@@ -34,7 +34,7 @@ stages:
 
   - stage: ${{ parameters.pipelineName }}_Deploy
     dependsOn: ${{ parameters.pipelineName }}_Build
-    # 只在 main 分支排队时部署
+    # Deploy only when queued from main
     condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - job: deploy

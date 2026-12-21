@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 由 VMSS 的 CustomScript 扩展以 root 身份调用。
-# 参数依次为：key_vault secret_name pool_name agent_name_prefix agent_user org_url identity_client_id
+# Called as root by the VMSS CustomScript extension.
+# Arguments in order: key_vault secret_name pool_name agent_name_prefix agent_user org_url identity_client_id
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then

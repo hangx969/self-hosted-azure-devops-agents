@@ -6,7 +6,7 @@ system_info:
     default_user:
         groups: [docker]
 
-# 软件包与 docker 的 enable 都已在镜像里完成（见 packer/scripts），
-# 开机只确保 docker 已经起来，不做 apt update/upgrade。
+# Packages and the docker enable are already baked into the image (see packer/scripts);
+# boot only makes sure docker is up and runs no apt update/upgrade.
 runcmd:
     - systemctl start docker

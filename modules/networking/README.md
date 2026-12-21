@@ -1,7 +1,7 @@
 # networking
 
-在已有的 VNet 里建一个子网并绑定 NSG。`ssh_source_cidrs` 传空列表时不建 SSH 规则，
-私有终结点子网就是这样用的。
+Creates one subnet inside the existing VNet and binds an NSG to it. An empty `ssh_source_cidrs`
+list creates no SSH rule, which is how the private endpoint subnet is set up.
 
 <!-- BEGIN_AUTOMATED_TF_DOCS_BLOCK -->
 ## Requirements
@@ -40,15 +40,15 @@ module "example" {
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | 默认标签 | `map(string)` | `{}` | no |
-| <a name="input_location"></a> [location](#input\_location) | 资源所在区域 | `string` | `"chinanorth3"` | no |
-| <a name="input_ssh_source_cidrs"></a> [ssh\_source\_cidrs](#input\_ssh\_source\_cidrs) | 允许 SSH 入站的来源网段；空列表表示不创建 SSH 规则 | `list(string)` | `[]` | no |
-| <a name="input_subnet"></a> [subnet](#input\_subnet) | 要创建的子网 | <pre>object({<br/>    name             = string<br/>    address_prefixes = list(string)<br/>  })</pre> | n/a | yes |
-| <a name="input_vnet"></a> [vnet](#input\_vnet) | 子网所在的已有 VNet | <pre>object({<br/>    resource_group_name  = string<br/>    virtual_network_name = string<br/>  })</pre> | n/a | yes |
+| <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | Default tags | `map(string)` | `{}` | no |
+| <a name="input_location"></a> [location](#input\_location) | Region for the resources | `string` | `"chinanorth3"` | no |
+| <a name="input_ssh_source_cidrs"></a> [ssh\_source\_cidrs](#input\_ssh\_source\_cidrs) | Source ranges allowed to SSH in; an empty list creates no SSH rule | `list(string)` | `[]` | no |
+| <a name="input_subnet"></a> [subnet](#input\_subnet) | The subnet to create | <pre>object({<br/>    name             = string<br/>    address_prefixes = list(string)<br/>  })</pre> | n/a | yes |
+| <a name="input_vnet"></a> [vnet](#input\_vnet) | The existing VNet the subnet lives in | <pre>object({<br/>    resource_group_name  = string<br/>    virtual_network_name = string<br/>  })</pre> | n/a | yes |
 
 ## Outputs
 
 | Name | Description |
 |------|-------------|
-| <a name="output_subnet_id"></a> [subnet\_id](#output\_subnet\_id) | 子网资源 ID |
+| <a name="output_subnet_id"></a> [subnet\_id](#output\_subnet\_id) | Subnet resource id |
 <!-- END_AUTOMATED_TF_DOCS_BLOCK -->

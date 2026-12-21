@@ -1,6 +1,6 @@
 # storage-account
 
-Terraform backend 用的存储账号：state 容器、备份容器和私有终结点。
+Storage account for the Terraform backend: state container, backup container and private endpoint.
 
 <!-- BEGIN_AUTOMATED_TF_DOCS_BLOCK -->
 ## Requirements
@@ -40,12 +40,12 @@ module "example" {
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | 默认标签 | `map(string)` | `{}` | no |
-| <a name="input_location"></a> [location](#input\_location) | 资源所在区域 | `string` | `"chinanorth3"` | no |
-| <a name="input_name"></a> [name](#input\_name) | 存储账号名称（全局唯一命名空间） | `string` | n/a | yes |
-| <a name="input_principal_ids"></a> [principal\_ids](#input\_principal\_ids) | 被授予 Storage Blob Data Owner 的主体 object id | `list(string)` | `[]` | no |
-| <a name="input_private_endpoint_subnet_id"></a> [private\_endpoint\_subnet\_id](#input\_private\_endpoint\_subnet\_id) | 私有终结点所在子网 ID | `string` | n/a | yes |
-| <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | 存储账号所在资源组 | `string` | n/a | yes |
+| <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | Default tags | `map(string)` | `{}` | no |
+| <a name="input_location"></a> [location](#input\_location) | Region for the resources | `string` | `"chinanorth3"` | no |
+| <a name="input_name"></a> [name](#input\_name) | Storage account name (unique in the global namespace) | `string` | n/a | yes |
+| <a name="input_principal_ids"></a> [principal\_ids](#input\_principal\_ids) | Object ids of the principals granted Storage Blob Data Owner | `list(string)` | `[]` | no |
+| <a name="input_private_endpoint_subnet_id"></a> [private\_endpoint\_subnet\_id](#input\_private\_endpoint\_subnet\_id) | Subnet id for the private endpoint | `string` | n/a | yes |
+| <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Resource group the storage account lives in | `string` | n/a | yes |
 
 ## Outputs
 

@@ -1,7 +1,7 @@
 # shared-images
 
-镜像定义（Gen2 + Trusted Launch）、Packer 构建用的资源组与子网，以及给构建用的
-用户分配标识和它在镜像库上的 Contributor 授权。
+The image definition (Gen2 + Trusted Launch), the resource group and subnet Packer builds in,
+and the user assigned identity used for the build with its Contributor role on the gallery.
 
 <!-- BEGIN_AUTOMATED_TF_DOCS_BLOCK -->
 ## Requirements
@@ -45,21 +45,21 @@ module "example" {
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_build_resource_group_name"></a> [build\_resource\_group\_name](#input\_build\_resource\_group\_name) | Packer 构建临时 VM 所在的资源组名称 | `string` | n/a | yes |
-| <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | 默认标签 | `map(string)` | `{}` | no |
-| <a name="input_gallery_id"></a> [gallery\_id](#input\_gallery\_id) | Shared Image Gallery 资源 ID，作为构建用标识的角色授权范围 | `string` | n/a | yes |
-| <a name="input_gallery_name"></a> [gallery\_name](#input\_gallery\_name) | 镜像定义所属的 Shared Image Gallery 名称 | `string` | n/a | yes |
-| <a name="input_gallery_resource_group_name"></a> [gallery\_resource\_group\_name](#input\_gallery\_resource\_group\_name) | Shared Image Gallery 所在资源组名称 | `string` | n/a | yes |
-| <a name="input_image_definition_name"></a> [image\_definition\_name](#input\_image\_definition\_name) | 镜像定义名称，Packer 发布镜像版本时必须使用同一个名字 | `string` | n/a | yes |
-| <a name="input_location"></a> [location](#input\_location) | 资源所在区域 | `string` | `"chinanorth3"` | no |
-| <a name="input_subnet"></a> [subnet](#input\_subnet) | 镜像构建子网 | <pre>object({<br/>    name             = string<br/>    address_prefixes = list(string)<br/>  })</pre> | n/a | yes |
-| <a name="input_uai_name"></a> [uai\_name](#input\_uai\_name) | 镜像构建用用户分配标识名称 | `string` | n/a | yes |
-| <a name="input_vnet"></a> [vnet](#input\_vnet) | 镜像构建子网所在的已有 VNet | <pre>object({<br/>    resource_group_name  = string<br/>    virtual_network_name = string<br/>  })</pre> | n/a | yes |
+| <a name="input_build_resource_group_name"></a> [build\_resource\_group\_name](#input\_build\_resource\_group\_name) | Resource group for Packer's temporary build VM | `string` | n/a | yes |
+| <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | Default tags | `map(string)` | `{}` | no |
+| <a name="input_gallery_id"></a> [gallery\_id](#input\_gallery\_id) | Shared Image Gallery resource id, the scope of the role assignment for the build identity | `string` | n/a | yes |
+| <a name="input_gallery_name"></a> [gallery\_name](#input\_gallery\_name) | Name of the Shared Image Gallery that owns the image definition | `string` | n/a | yes |
+| <a name="input_gallery_resource_group_name"></a> [gallery\_resource\_group\_name](#input\_gallery\_resource\_group\_name) | Resource group of the Shared Image Gallery | `string` | n/a | yes |
+| <a name="input_image_definition_name"></a> [image\_definition\_name](#input\_image\_definition\_name) | Image definition name; Packer has to publish image versions under the same name | `string` | n/a | yes |
+| <a name="input_location"></a> [location](#input\_location) | Region for the resources | `string` | `"chinanorth3"` | no |
+| <a name="input_subnet"></a> [subnet](#input\_subnet) | Image build subnet | <pre>object({<br/>    name             = string<br/>    address_prefixes = list(string)<br/>  })</pre> | n/a | yes |
+| <a name="input_uai_name"></a> [uai\_name](#input\_uai\_name) | Name of the user assigned identity used for the image build | `string` | n/a | yes |
+| <a name="input_vnet"></a> [vnet](#input\_vnet) | The existing VNet the image build subnet lives in | <pre>object({<br/>    resource_group_name  = string<br/>    virtual_network_name = string<br/>  })</pre> | n/a | yes |
 
 ## Outputs
 
 | Name | Description |
 |------|-------------|
-| <a name="output_build_resource_group_name"></a> [build\_resource\_group\_name](#output\_build\_resource\_group\_name) | Packer 构建临时 VM 所在的资源组名称 |
-| <a name="output_image_definition_id"></a> [image\_definition\_id](#output\_image\_definition\_id) | 镜像定义 ID；VMSS 用它作为 source\_image\_id，即始终取最新版本 |
+| <a name="output_build_resource_group_name"></a> [build\_resource\_group\_name](#output\_build\_resource\_group\_name) | Resource group for Packer's temporary build VM |
+| <a name="output_image_definition_id"></a> [image\_definition\_id](#output\_image\_definition\_id) | Image definition id; the VMSS uses it as source\_image\_id, so it always resolves to the latest version |
 <!-- END_AUTOMATED_TF_DOCS_BLOCK -->

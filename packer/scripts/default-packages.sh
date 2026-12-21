@@ -1,10 +1,11 @@
 #!/bin/bash
-# 镜像构建主脚本：流水线会把 custom_packages.sh 与 ado_agent_packages.sh 追加到本文件末尾一起执行。
+# Main image build script: the pipeline appends custom_packages.sh and ado_agent_packages.sh
+# to the end of this file and runs them together.
 set -euo pipefail
 
 UBUNTU_CODENAME=$(lsb_release -cs)
 
-# Ubuntu 软件源镜像，默认用 Azure 的镜像；换镜像时覆盖 APT_MIRROR。
+# Ubuntu apt mirror, Azure's mirror by default; set APT_MIRROR to use another one.
 APT_MIRROR="${APT_MIRROR:-https://azure.archive.ubuntu.com/ubuntu}"
 
 echo "Adding Ubuntu repositories from ${APT_MIRROR}..."

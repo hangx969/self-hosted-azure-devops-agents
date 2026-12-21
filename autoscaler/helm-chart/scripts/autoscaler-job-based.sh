@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# 清理 agent pool 里离线或已跑完任务的 agent，删掉对应的 VMSS 实例，再把容量补回预期值。
-# 由 CronJob 定时触发，所有环境相关取值都来自 pod 的环境变量（见 values.yaml）。
+# Removes offline agents and agents that have finished their jobs from the pool, deletes their
+# VMSS instances, then scales the capacity back to the expected count.
+# Runs on the CronJob schedule; every environment-specific value comes from the pod environment (see values.yaml).
 
 set -euo pipefail
 
@@ -8,9 +9,9 @@ ORG_URL="${ORG_URL%/}"
 API_VERSION="7.1"
 
 # VMSS_RG_NAME / VMSS_NAME / KV_NAME / SECRET_NAME / POOL_NAME / EXPECTED_COUNT
-# 都由 CronJob 的 env 注入（见 values.yaml），未注入时 set -u 直接失败
+# All injected by the CronJob env (see values.yaml); set -u fails immediately when one is missing
 
-# 凭据来自 service account 绑定的 workload identity
+# Credentials come from the workload identity bound to the service account
 echo "Logging in to AzureChina with workload identity..."
 az account clear
 az cloud set --name AzureChinaCloud
@@ -22,7 +23,7 @@ az login --service-principal \
 
 PAT_TOKEN=$(az keyvault secret show --vault-name "${KV_NAME}" --name "${SECRET_NAME}" --query value -o tsv)
 
-# PAT 不能出现在进程参数里，写进只有属主可读的临时文件，交给 curl -H @file
+# The PAT must not appear in process arguments, so it goes into a file only the owner can read and curl picks it up with -H @file
 AUTH_HEADER_FILE=$(mktemp)
 trap 'rm -f "${AUTH_HEADER_FILE}"' EXIT
 printf 'Authorization: Basic %s\n' "$(printf ':%s' "${PAT_TOKEN}" | base64 -w0)" >"${AUTH_HEADER_FILE}"
@@ -47,7 +48,7 @@ if [ -z "${POOL_ID}" ]; then
 fi
 echo "Agent pool ${POOL_NAME} found, pool id: ${POOL_ID}"
 
-# agent 的 computer name 对应到 VMSS 实例 id，实例名形如 <vmss>_<id>
+# An agent's computer name maps to a VMSS instance id; instance names look like <vmss>_<id>
 get_instance_id() {
   local rg="$1" vmss="$2" target="$3"
   az vmss list-instances --resource-group "${rg}" --name "${vmss}" \
@@ -78,12 +79,12 @@ for AGENT_ID in ${AGENT_IDS}; do
   AGENT_INFO=$(ado_get "${ORG_URL}/_apis/distributedtask/pools/${POOL_ID}/agents/${AGENT_ID}?includeAssignedRequest=true&includeLastCompletedRequest=true&includeCapabilities=true&api-version=${API_VERSION}")
   COMPUTER_NAME=$(echo "${AGENT_INFO}" | jq -r '.systemCapabilities."Agent.ComputerName"')
 
-  # 离线的 agent 先删，避免和新拉起的实例重名
+  # Delete offline agents first, so a newly started instance cannot collide with their names
   if [ "$(echo "${AGENT_INFO}" | jq -r '.status')" = "offline" ]; then
     echo "Deleting offline agent ${AGENT_ID}, computer name: ${COMPUTER_NAME}"
     delete_agent_and_instance "${AGENT_ID}" "${COMPUTER_NAME}"
 
-  # 在线、跑过任务且当前空闲的 agent 可以回收
+  # Online agents that have run a job and are idle now can be reclaimed
   elif [ -n "$(echo "${AGENT_INFO}" | jq -r '.lastCompletedRequest // empty')" ] &&
     [ -z "$(echo "${AGENT_INFO}" | jq -r '.assignedRequest // empty')" ]; then
     echo "Agent ${AGENT_ID} is online, has completed jobs and is idle, removing it"

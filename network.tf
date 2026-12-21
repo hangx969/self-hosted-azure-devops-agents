@@ -1,4 +1,4 @@
-# agent 子网（dev / prod）与私有终结点子网，都建在已有的 VNet 里
+# Agent subnets (dev / prod) and the private endpoint subnet, all created inside the existing VNet
 module "networking_dev" {
   source           = "./modules/networking"
   subnet           = var.network.subnets["agents_dev"]
@@ -17,7 +17,7 @@ module "networking_prod" {
   ssh_source_cidrs = var.network.ssh_source_cidrs
 }
 
-# 私有终结点子网里没有 VM，不需要 SSH 规则
+# The private endpoint subnet has no VMs, so it needs no SSH rule
 module "networking_pe" {
   source           = "./modules/networking"
   subnet           = var.network.subnets["pe"]

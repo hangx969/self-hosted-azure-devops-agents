@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 追加到 default-packages.sh 末尾执行：安装 Azure DevOps agent 运行时。
-# 流水线通过 Packer 的 environment_vars 传入 AGENT_VERSION；留空则解析 GitHub 上的最新 release。
+# Appended to default-packages.sh and run after it: installs the Azure DevOps agent runtime.
+# The pipeline passes AGENT_VERSION through Packer's environment_vars; empty means resolve the latest release on GitHub.
 set -euo pipefail
 
 DIR="/devopsagent"
@@ -19,7 +19,7 @@ if [ -z "$VERSION" ]; then
   done
 fi
 
-# 新 CDN 域名：https://devblogs.microsoft.com/devops/cdn-domain-url-change-for-agents-in-pipelines/
+# New CDN domain: https://devblogs.microsoft.com/devops/cdn-domain-url-change-for-agents-in-pipelines/
 PKG_URL="https://download.agent.dev.azure.com/agent/${VERSION}/vsts-agent-linux-x64-${VERSION}.tar.gz"
 
 mkdir -p "$DIR"
@@ -39,8 +39,8 @@ while ! tar xzf "$TARBALL" -C "$DIR"; do
 done
 rm -f "$TARBALL"
 
-# 微软没有为 agent 包发布校验和，只能检查解包结果：缺文件说明包不完整，
-# 让构建失败比产出一个坏镜像好。
+# Microsoft publishes no checksum for the agent package, so the extraction is all there is to
+# check: a missing file means the package is incomplete, and failing the build beats a broken image.
 for f in config.sh svc.sh run.sh; do
   if [ ! -f "${DIR}/${f}" ]; then
     echo "Agent package is incomplete: ${DIR}/${f} is missing" >&2

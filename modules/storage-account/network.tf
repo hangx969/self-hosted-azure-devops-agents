@@ -13,7 +13,7 @@ resource "azurerm_private_endpoint" "pe_storage_backend" {
     subresource_names              = ["blob"]
   }
 
-  # 私有 DNS zone 与 VNet 链接是手工前置条件，不在本仓库里管理
+  # Private DNS zones and the VNet links are manual prerequisites and are not managed in this repository
   lifecycle {
     ignore_changes = [private_dns_zone_group]
   }

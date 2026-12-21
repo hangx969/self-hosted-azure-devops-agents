@@ -7,7 +7,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
 spec:
   schedule: "{{ $cfg.schedule }}"
-  # 一轮没跑完就不要起下一轮，两轮并发会互相删 agent、抢 VMSS 容量
+  # Never start a new run while the previous one is going: two runs would delete each other's agents and fight over VMSS capacity
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3

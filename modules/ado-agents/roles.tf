@@ -6,7 +6,7 @@ resource "azurerm_user_assigned_identity" "uai_vmss" {
   tags                = var.default_tags
 }
 
-# 下载 install.sh：范围收窄到具体的存储账号
+# Download install.sh: scoped to the storage account itself
 resource "azurerm_role_assignment" "sa_vmss_role_assignment_uai" {
   scope                = var.agent_storage.id
   role_definition_name = "Storage Blob Data Reader"
@@ -17,7 +17,7 @@ resource "azurerm_role_assignment" "sa_vmss_role_assignment_uai" {
   }
 }
 
-# 读取 ADO PAT：范围收窄到具体的 Key Vault
+# Read the ADO PAT: scoped to the Key Vault itself
 resource "azurerm_role_assignment" "kv_vmss_role_assignment_uai" {
   scope                = var.key_vault.id
   role_definition_name = "Key Vault Secrets User"
@@ -28,7 +28,7 @@ resource "azurerm_role_assignment" "kv_vmss_role_assignment_uai" {
   }
 }
 
-# 读取镜像：范围收窄到 Shared Image Gallery 本身
+# Read the image: scoped to the Shared Image Gallery itself
 resource "azurerm_role_assignment" "image_gallery_vmss_role_assignment_uai" {
   scope                = var.image_gallery_id
   role_definition_name = "Compute Gallery Image Reader"
